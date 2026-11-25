@@ -66,34 +66,51 @@ class HttpServer:
         self.server = await asyncio.start_server(self._handle, "0.0.0.0", self.port)
         return self.server
 
-    async def _readline(self, reader, budget):
-        line = await asyncio.wait_for(reader.readline(), self.timeout_s)
-        if len(line) > budget[0]:
-            raise HttpError(413)
-        budget[0] -= len(line)
-        return line.decode()
-
     async def _read_request(self, reader):
-        budget = [self.max_request_bytes]
-        method, target = parse_request_line(await self._readline(reader, budget))
-        headers = {}
+        """讀取整個請求，總量不超過 max_request_bytes。
+        不用 readline()：它會一直讀到換行，惡意或異常的長行可能耗盡記憶體。
+        整段讀取的逾時由呼叫端的 wait_for 控制。
+        """
+        limit = self.max_request_bytes
+        buf = b""
         while True:
-            line = await self._readline(reader, budget)
-            if line in ("\r\n", "\n", ""):
+            end = buf.find(b"\r\n\r\n")
+            if end >= 0:
                 break
-            k, v = parse_header_line(line)
-            headers[k] = v
-        body = b""
+            if len(buf) >= limit:
+                raise HttpError(413)
+            chunk = await reader.read(min(256, limit - len(buf)))
+            if not chunk:
+                raise HttpError(400)  # 標頭尚未結束連線就關閉
+            buf += chunk
+
+        try:
+            head = buf[:end].decode()
+        except Exception:
+            raise HttpError(400)
+        lines = head.split("\r\n")
+        method, target = parse_request_line(lines[0])
+        headers = {}
+        for line in lines[1:]:
+            if line:
+                k, v = parse_header_line(line)
+                headers[k] = v
+
+        n = 0
         length = headers.get("content-length")
-        if length:
+        if length is not None:
             if not length.isdigit():
                 raise HttpError(400)
             n = int(length)
-            if n > budget[0]:
-                raise HttpError(413)
-            if n:
-                body = await asyncio.wait_for(reader.readexactly(n), self.timeout_s)
-        return method, target, headers, body
+        if end + 4 + n > limit:
+            raise HttpError(413)
+        body = buf[end + 4:]
+        while len(body) < n:
+            chunk = await reader.read(n - len(body))
+            if not chunk:
+                raise HttpError(400)
+            body += chunk
+        return method, target, headers, body[:n]
 
     async def _send_simple(self, writer, status, text):
         body = '{"ok": false, "code": "HTTP_%d"}' % status
@@ -134,7 +151,8 @@ class HttpServer:
         self.active += 1
         try:
             try:
-                method, target, headers, body = await self._read_request(reader)
+                method, target, headers, body = await asyncio.wait_for(
+                    self._read_request(reader), self.timeout_s)
                 resp = self.api.handle(method, target, headers, body)
                 await self._send(writer, resp)
             except HttpError as e:

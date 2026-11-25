@@ -11,8 +11,6 @@
 # 一致性：每次寫入先在記憶體套用，再交給 repository 保存；
 # 保存失敗時還原記憶體狀態並回傳 SAVE_FAILED，不回報成功（規格 T13）。
 
-import json
-
 from core import fare as fare_mod
 from core import passenger as passenger_mod
 from core import station as station_mod
@@ -89,9 +87,29 @@ class TicketingService:
             "request_order": [],
         }
 
+    def _backup(self):
+        """還原用的淺層備份，避免在 Pico 上複製整份交易紀錄。
+
+        前提（約定）：交易 dict 與 request_results 的項目建立後不再修改，
+        所以清單／字典只複製參照即可；會被修改的乘客、行程、路線則各自複製一份。
+        """
+        st = self.state
+        b = {}
+        for k in st:
+            v = st[k]
+            if k == "passengers" or k == "active_trips":
+                b[k] = {kk: dict(vv) for kk, vv in v.items()}
+            elif isinstance(v, dict):
+                b[k] = dict(v)
+            elif isinstance(v, list):
+                b[k] = list(v)
+            else:
+                b[k] = v
+        return b
+
     def _apply(self, mutate):
         """在記憶體套用 mutate()，再保存；保存失敗則還原。"""
-        backup = json.loads(json.dumps(self.state))
+        backup = self._backup()
         try:
             result = mutate()
             self.repo.save(self.state)
@@ -282,7 +300,7 @@ class TicketingService:
                              balance=p["balance"], transaction_id=tx["transaction_id"],
                              settled_transaction_id=settled, duplicate=False)
             st["request_results"][request_id] = {
-                "passenger_id": passenger_id, "amount": amount, "result": result}
+                "passenger_id": passenger_id, "amount": amount, "result": dict(result)}
             order = st["request_order"]
             order.append(request_id)
             while len(order) > self.max_request_ids:

@@ -1,6 +1,4 @@
 # 本地 JSON 快照（T12、T13 的電腦端部分；實際斷電行為需在 Pico 測試）
-import json
-
 from storage.repository import JsonRepository, FileOps, SaveError
 from helpers import make_tmpdir, rm_tree, raises, make_service, UID1
 
@@ -14,10 +12,10 @@ class FailingOps(FileOps):
             raise OSError("simulated rename failure")
         FileOps.rename(self, src, dst)
 
-    def write_text(self, path, text):
+    def write_json(self, path, obj):
         if self.fail_on == "write":
             raise OSError("simulated write failure")
-        FileOps.write_text(self, path, text)
+        FileOps.write_json(self, path, obj)
 
 
 def test_roundtrip_and_backup():
@@ -29,7 +27,7 @@ def test_roundtrip_and_backup():
         repo.save({"a": 2})
         assert repo.load() == {"a": 2}
         assert repo.last_load_source == "main"
-        assert json.loads(FileOps().read_text(repo.bak_path)) == {"a": 1}
+        assert FileOps().read_json(repo.bak_path) == {"a": 1}
     finally:
         rm_tree(d)
 
@@ -40,7 +38,8 @@ def test_fallback_to_backup_when_main_corrupt():
         repo = JsonRepository(d)
         repo.save({"a": 1})
         repo.save({"a": 2})
-        FileOps().write_text(repo.path, "{not json")
+        with open(repo.path, "w") as f:
+            f.write("{not json")
         assert repo.load() == {"a": 1}
         assert repo.last_load_source == "backup"
     finally:
@@ -52,7 +51,7 @@ def test_crash_between_renames_recovers_previous():
     d = make_tmpdir()
     try:
         repo = JsonRepository(d, fileops=FailingOps("rename"))
-        FileOps().write_text(repo.path, json.dumps({"a": 1}))
+        FileOps().write_json(repo.path, {"a": 1})
         raises(SaveError, repo.save, {"a": 2})
         assert repo.load() == {"a": 1}
     finally:
