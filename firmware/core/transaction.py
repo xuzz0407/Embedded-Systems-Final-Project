@@ -1,0 +1,338 @@
+# 交易協調服務（F2、F3、F4）。
+#
+# TicketingService 是唯一會修改帳戶、行程、站點與交易的地方；
+# RFID、按鈕與 Web API 都呼叫同一組方法。
+#
+# 寫入序列化：所有寫入方法都是同步函式，內部沒有 await。
+# 在 MicroPython asyncio 單執行緒事件迴圈中，一個方法執行完之前
+# 不會有其他協程插入，因此刷卡、儲值、推站不會互相覆蓋。
+# 若日後改用 _thread 雙核心，必須另外加鎖。
+#
+# 一致性：每次寫入先在記憶體套用，再交給 repository 保存；
+# 保存失敗時還原記憶體狀態並回傳 SAVE_FAILED，不回報成功（規格 T13）。
+
+import json
+
+from core import fare as fare_mod
+from core import passenger as passenger_mod
+from core import station as station_mod
+from core import trip as trip_mod
+
+SNAPSHOT_VERSION = 1
+
+# 交易類型：BOARD / ALIGHT 為事件（amount 固定 0），FARE / TOPUP 為金額變動。
+# amount 一律表示「餘額變動量」：扣款為負數、儲值為正數。
+TX_BOARD = "BOARD"
+TX_ALIGHT = "ALIGHT"
+TX_FARE = "FARE"
+TX_TOPUP = "TOPUP"
+
+
+def _get(settings, name, default=None):
+    return getattr(settings, name, default)
+
+
+def _result(ok, code, **fields):
+    r = {"ok": ok, "code": code}
+    for k in fields:
+        r[k] = fields[k]
+    return r
+
+
+def _is_int(v):
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+class TicketingService:
+    def __init__(self, repository, settings):
+        """repository：需提供 load() -> dict 或 None，以及 save(state)。
+        settings：具有 config.py 中同名屬性的物件（通常直接傳入 config 模組）。
+        """
+        self.repo = repository
+        self.fare_table = _get(settings, "FARE_TABLE")
+        self.min_boarding_balance = _get(settings, "MIN_BOARDING_BALANCE", 0)
+        self.settle_on_topup = _get(settings, "SETTLE_PENDING_ON_TOPUP", True)
+        self.max_topup = _get(settings, "MAX_TOPUP_AMOUNT", 1000)
+        self.max_balance = _get(settings, "MAX_BALANCE", 10000)
+        self.max_transactions = _get(settings, "MAX_TRANSACTIONS", 300)
+        self.max_request_ids = _get(settings, "MAX_REQUEST_IDS", 100)
+
+        loaded = repository.load()
+        if loaded is not None:
+            if loaded.get("version") != SNAPSHOT_VERSION:
+                raise ValueError("unsupported snapshot version")
+            self.state = loaded
+            self.restored = True
+        else:
+            self.state = self._initial_state(settings)
+            self.restored = False
+            try:
+                self.repo.save(self.state)
+            except Exception:
+                # 首次保存失敗不阻止開機；下一次寫入會再嘗試保存。
+                pass
+
+    # ------------------------------------------------------------------
+    # 初始化與內部工具
+    # ------------------------------------------------------------------
+    def _initial_state(self, settings):
+        return {
+            "version": SNAPSHOT_VERSION,
+            "route": station_mod.new_route(_get(settings, "ROUTE_ID", "R1"), _get(settings, "STOP_IDS")),
+            "passengers": passenger_mod.validate_seed(_get(settings, "SEED_PASSENGERS", [])),
+            "active_trips": {},
+            "transactions": [],
+            "transactions_dropped": 0,
+            "next_seq": 1,
+            "next_trip_seq": 1,
+            "request_results": {},
+            "request_order": [],
+        }
+
+    def _apply(self, mutate):
+        """在記憶體套用 mutate()，再保存；保存失敗則還原。"""
+        backup = json.loads(json.dumps(self.state))
+        try:
+            result = mutate()
+            self.repo.save(self.state)
+        except Exception as e:
+            self.state = backup
+            return _result(False, "SAVE_FAILED", error=str(e))
+        return result
+
+    def _add_tx(self, tx_type, passenger_id, trip_id, amount, balance_after, stop_id):
+        st = self.state
+        seq = st["next_seq"]
+        st["next_seq"] = seq + 1
+        tx = {
+            "transaction_id": "T%06d" % seq,
+            "sequence": seq,
+            "type": tx_type,
+            "passenger_id": passenger_id,
+            "trip_id": trip_id,
+            "amount": amount,
+            "balance_after": balance_after,
+            "stop_id": stop_id,
+            "run_id": st["route"]["run_id"],
+        }
+        txs = st["transactions"]
+        txs.append(tx)
+        while len(txs) > self.max_transactions:
+            txs.pop(0)
+            st["transactions_dropped"] += 1
+        return tx
+
+    def _settle(self, p, trip):
+        """對 PENDING 行程補扣；呼叫前需確認餘額足夠。"""
+        p["balance"] -= trip["fare"]
+        tx = self._add_tx(TX_FARE, p["id"], trip["trip_id"], -trip["fare"], p["balance"], trip["alighting_stop"])
+        del self.state["active_trips"][p["id"]]
+        return tx
+
+    # ------------------------------------------------------------------
+    # 刷卡（F1、F2、F3、F4）
+    # ------------------------------------------------------------------
+    def tap(self, raw_uid):
+        try:
+            uid = passenger_mod.normalize_uid(raw_uid)
+        except ValueError:
+            return _result(False, "INVALID_UID")
+
+        st = self.state
+        p = passenger_mod.find_by_uid(st["passengers"], uid)
+        route = st["route"]
+        stop = station_mod.current_stop(route)
+        if p is None:
+            return _result(False, "UNKNOWN_CARD", stop=stop)
+
+        pid = p["id"]
+        base = {"passenger_id": pid, "passenger_type": p["type"], "stop": stop}
+        state = trip_mod.passenger_state(st["active_trips"], pid)
+
+        if state == trip_mod.IDLE:
+            return self._board(p, base)
+        if state == trip_mod.ON_BUS:
+            return self._alight(p, base)
+        return self._retry_pending(p, base)
+
+    def _board(self, p, base):
+        st = self.state
+        route = st["route"]
+        if station_mod.is_terminal(route):
+            return _result(False, "NO_FURTHER_STOPS", balance=p["balance"], **base)
+        if p["balance"] < self.min_boarding_balance:
+            return _result(False, "LOW_BALANCE", balance=p["balance"], **base)
+
+        def mutate():
+            trip_id = "TR%05d" % st["next_trip_seq"]
+            st["next_trip_seq"] += 1
+            idx = route["current_stop_index"]
+            st["active_trips"][p["id"]] = trip_mod.new_trip(
+                trip_id, p["id"], route["run_id"], route["stop_ids"][idx], idx)
+            tx = self._add_tx(TX_BOARD, p["id"], trip_id, 0, p["balance"], base["stop"])
+            return _result(True, "BOARDED", balance=p["balance"], trip_id=trip_id,
+                           transaction_id=tx["transaction_id"], **base)
+
+        return self._apply(mutate)
+
+    def _alight(self, p, base):
+        st = self.state
+        route = st["route"]
+        trip = st["active_trips"][p["id"]]
+        idx = route["current_stop_index"]
+
+        if idx == trip["boarding_index"]:
+            # 同站重複刷卡：維持 ON_BUS，不扣款（Q7 暫定）。
+            return _result(False, "ALREADY_BOARDED", balance=p["balance"], **base)
+        if trip["run_id"] != route["run_id"]:
+            return _result(False, "TRIP_RUN_MISMATCH", balance=p["balance"], **base)
+        try:
+            fare = fare_mod.calculate_fare(trip["boarding_index"], idx, p["type"],
+                                           self.fare_table, len(route["stop_ids"]))
+        except fare_mod.FareError:
+            return _result(False, "INVALID_TRIP", balance=p["balance"], **base)
+
+        def mutate():
+            trip_mod.mark_alighted(trip, route["stop_ids"][idx], idx, fare)
+            self._add_tx(TX_ALIGHT, p["id"], trip["trip_id"], 0, p["balance"], base["stop"])
+            if p["balance"] >= fare:
+                tx = self._settle(p, trip)
+                return _result(True, "ALIGHTED", fare=fare, balance=p["balance"],
+                               trip_id=trip["trip_id"], transaction_id=tx["transaction_id"], **base)
+            # 餘額不足：不允許負餘額，行程轉 PENDING（Q4 暫定）。
+            trip["status"] = trip_mod.PENDING
+            return _result(False, "INSUFFICIENT_BALANCE", fare=fare, balance=p["balance"],
+                           trip_id=trip["trip_id"], **base)
+
+        return self._apply(mutate)
+
+    def _retry_pending(self, p, base):
+        trip = self.state["active_trips"][p["id"]]
+        if p["balance"] < trip["fare"]:
+            return _result(False, "PENDING_UNPAID", fare=trip["fare"], balance=p["balance"],
+                           trip_id=trip["trip_id"], **base)
+
+        def mutate():
+            tx = self._settle(p, trip)
+            return _result(True, "PENDING_SETTLED", fare=trip["fare"], balance=p["balance"],
+                           trip_id=trip["trip_id"], transaction_id=tx["transaction_id"], **base)
+
+        return self._apply(mutate)
+
+    # ------------------------------------------------------------------
+    # 站點推進（F2）
+    # ------------------------------------------------------------------
+    def advance_stop(self):
+        st = self.state
+        route = st["route"]
+        if not station_mod.is_terminal(route):
+            def mutate():
+                route["current_stop_index"] += 1
+                return _result(True, "ADVANCED", stop=station_mod.current_stop(route),
+                               run_id=route["run_id"], terminal=station_mod.is_terminal(route))
+            return self._apply(mutate)
+
+        # 已在終點（Q6 暫定）：車上仍有乘客則拒絕開新一趟，不清除任何行程。
+        n = trip_mod.on_board_count(st["active_trips"])
+        if n > 0:
+            return _result(False, "RUN_HAS_PASSENGERS", stop=station_mod.current_stop(route),
+                           on_board=n)
+
+        def mutate_new_run():
+            route["current_stop_index"] = 0
+            route["run_id"] += 1
+            return _result(True, "NEW_RUN", stop=station_mod.current_stop(route),
+                           run_id=route["run_id"], terminal=False)
+        return self._apply(mutate_new_run)
+
+    # ------------------------------------------------------------------
+    # 模擬儲值（F4、F6）
+    # ------------------------------------------------------------------
+    def topup(self, passenger_id, amount, request_id):
+        st = self.state
+        if not isinstance(request_id, str) or not (1 <= len(request_id) <= 64):
+            return _result(False, "INVALID_REQUEST_ID")
+
+        prev = st["request_results"].get(request_id)
+        if prev is not None:
+            if prev["passenger_id"] == passenger_id and prev["amount"] == amount:
+                r = dict(prev["result"])
+                r["duplicate"] = True
+                return r
+            return _result(False, "REQUEST_ID_CONFLICT")
+
+        p = st["passengers"].get(passenger_id) if isinstance(passenger_id, str) else None
+        if p is None:
+            return _result(False, "UNKNOWN_PASSENGER")
+        if not _is_int(amount) or amount <= 0 or amount > self.max_topup:
+            return _result(False, "INVALID_AMOUNT", max_amount=self.max_topup)
+        if p["balance"] + amount > self.max_balance:
+            return _result(False, "BALANCE_LIMIT", max_balance=self.max_balance)
+
+        def mutate():
+            p["balance"] += amount
+            tx = self._add_tx(TX_TOPUP, p["id"], None, amount, p["balance"],
+                              station_mod.current_stop(st["route"]))
+            settled = None
+            trip = st["active_trips"].get(p["id"])
+            if (self.settle_on_topup and trip is not None and trip["status"] == trip_mod.PENDING
+                    and p["balance"] >= trip["fare"]):
+                settled = self._settle(p, trip)["transaction_id"]
+            result = _result(True, "TOPPED_UP", passenger_id=p["id"], amount=amount,
+                             balance=p["balance"], transaction_id=tx["transaction_id"],
+                             settled_transaction_id=settled, duplicate=False)
+            st["request_results"][request_id] = {
+                "passenger_id": passenger_id, "amount": amount, "result": result}
+            order = st["request_order"]
+            order.append(request_id)
+            while len(order) > self.max_request_ids:
+                old = order.pop(0)
+                st["request_results"].pop(old, None)
+            return result
+
+        return self._apply(mutate)
+
+    # ------------------------------------------------------------------
+    # 查詢（唯讀，供 OLED 與 Web 使用）
+    # ------------------------------------------------------------------
+    def status(self):
+        st = self.state
+        route = st["route"]
+        return {
+            "route_id": route["route_id"],
+            "stops": list(route["stop_ids"]),
+            "current_stop_index": route["current_stop_index"],
+            "current_stop": station_mod.current_stop(route),
+            "is_terminal": station_mod.is_terminal(route),
+            "run_id": route["run_id"],
+            "on_board_count": trip_mod.on_board_count(st["active_trips"]),
+            "pending_count": trip_mod.pending_count(st["active_trips"]),
+            "transactions_dropped": st["transactions_dropped"],
+            "last_sequence": st["next_seq"] - 1,
+        }
+
+    def passengers(self):
+        st = self.state
+        out = []
+        ids = sorted(st["passengers"].keys())
+        for pid in ids:
+            p = st["passengers"][pid]
+            trip = st["active_trips"].get(pid)
+            out.append({
+                "id": pid,
+                "uid_masked": passenger_mod.mask_uid(p["uid"]),
+                "type": p["type"],
+                "balance": p["balance"],
+                "state": trip_mod.passenger_state(st["active_trips"], pid),
+                "boarding_stop": trip["boarding_stop"] if trip else None,
+                "pending_fare": trip["fare"] if (trip and trip["status"] == trip_mod.PENDING) else None,
+            })
+        return out
+
+    def transactions(self, limit=20):
+        txs = self.state["transactions"]
+        if limit <= 0:
+            return []
+        recent = txs[-limit:]
+        recent.reverse()  # 最新在前
+        return recent
