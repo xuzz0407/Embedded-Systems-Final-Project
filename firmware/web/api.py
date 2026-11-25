@@ -1,0 +1,128 @@
+# HTTP API 路由與處理（F6）。
+# 這個模組不碰 socket，也不 import machine/network，可在電腦端測試。
+# 傳輸層（asyncio socket）在 web/server.py。
+
+import json
+
+STATIC_FILES = {
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/index.html": ("index.html", "text/html; charset=utf-8"),
+    "/app.js": ("app.js", "application/javascript; charset=utf-8"),
+    "/style.css": ("style.css", "text/css; charset=utf-8"),
+}
+
+JSON_TYPE = "application/json"
+
+# 失敗結果代碼對應的 HTTP 狀態碼
+_ERROR_STATUS = {
+    "UNKNOWN_PASSENGER": 404,
+    "REQUEST_ID_CONFLICT": 409,
+    "SAVE_FAILED": 500,
+}
+
+
+class Response:
+    def __init__(self, status, content_type, body=None, file_path=None):
+        self.status = status
+        self.content_type = content_type
+        self.body = body          # str，或 None
+        self.file_path = file_path  # 靜態檔案路徑（分段送出），或 None
+
+
+def _json(status, obj):
+    return Response(status, JSON_TYPE, json.dumps(obj))
+
+
+def _error(status, code, message=None):
+    obj = {"ok": False, "code": code}
+    if message:
+        obj["message"] = message
+    return _json(status, obj)
+
+
+def parse_query(qs):
+    out = {}
+    if not qs:
+        return out
+    for part in qs.split("&"):
+        if not part:
+            continue
+        if "=" in part:
+            k, v = part.split("=", 1)
+        else:
+            k, v = part, ""
+        out[k] = v
+    return out
+
+
+class Api:
+    def __init__(self, service, admin_token, static_dir, tx_default=20, tx_max=50):
+        self.service = service
+        self.admin_token = admin_token or ""
+        self.static_dir = static_dir.rstrip("/")
+        self.tx_default = tx_default
+        self.tx_max = tx_max
+
+    def handle(self, method, target, headers, body):
+        """method：'GET' 等；target：含查詢字串的路徑；headers：小寫鍵 dict；body：bytes。"""
+        if "?" in target:
+            path, qs = target.split("?", 1)
+        else:
+            path, qs = target, ""
+        query = parse_query(qs)
+
+        if path in STATIC_FILES:
+            if method != "GET":
+                return _error(405, "METHOD_NOT_ALLOWED")
+            name, ctype = STATIC_FILES[path]
+            return Response(200, ctype, file_path=self.static_dir + "/" + name)
+
+        if path == "/api/status":
+            if method != "GET":
+                return _error(405, "METHOD_NOT_ALLOWED")
+            return _json(200, self.service.status())
+
+        if path == "/api/passengers":
+            if method != "GET":
+                return _error(405, "METHOD_NOT_ALLOWED")
+            return _json(200, {"passengers": self.service.passengers()})
+
+        if path == "/api/transactions":
+            if method != "GET":
+                return _error(405, "METHOD_NOT_ALLOWED")
+            limit = self.tx_default
+            raw = query.get("limit")
+            if raw is not None:
+                if not raw.isdigit():
+                    return _error(400, "INVALID_LIMIT")
+                limit = int(raw)
+            if limit > self.tx_max:
+                limit = self.tx_max
+            return _json(200, {"transactions": self.service.transactions(limit)})
+
+        if path == "/api/topup":
+            if method != "POST":
+                return _error(405, "METHOD_NOT_ALLOWED")
+            return self._topup(headers, body)
+
+        return _error(404, "NOT_FOUND")
+
+    def _topup(self, headers, body):
+        # 存取限制（Q10 暫定）：共用管理密碼，以 X-Admin-Token 標頭送出。
+        if not self.admin_token:
+            return _error(403, "ADMIN_TOKEN_NOT_SET", "secrets.py 未設定 ADMIN_TOKEN，儲值功能停用")
+        if headers.get("x-admin-token", "") != self.admin_token:
+            return _error(401, "UNAUTHORIZED")
+        try:
+            if isinstance(body, (bytes, bytearray)):
+                body = body.decode()
+            data = json.loads(body)
+        except Exception:
+            return _error(400, "INVALID_JSON")
+        if not isinstance(data, dict):
+            return _error(400, "INVALID_JSON")
+
+        result = self.service.topup(data.get("passenger_id"), data.get("amount"), data.get("request_id"))
+        if result["ok"]:
+            return _json(200, result)
+        return _json(_ERROR_STATUS.get(result["code"], 400), result)

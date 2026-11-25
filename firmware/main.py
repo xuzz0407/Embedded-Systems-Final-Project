@@ -1,0 +1,189 @@
+# 裝置啟動、事件迴圈及服務組裝。
+#
+# 單核心 asyncio：RFID 輪詢、按鈕、OLED、Wi-Fi 與 HTTP 各自是一個協程，
+# 所有狀態寫入都經由 TicketingService 的同步方法（見 core/transaction.py 的序列化說明）。
+# 任一硬體初始化失敗只會停用該模組，其餘功能照常運作；
+# Wi-Fi 連不上也不影響本地刷卡、計費與儲存（規格 T14）。
+#
+# 本檔尚未在 Pico 2 W 實機執行過。
+
+import gc
+import time
+
+try:
+    import asyncio
+except ImportError:
+    import uasyncio as asyncio
+
+import config
+from core.transaction import TicketingService
+from storage.repository import JsonRepository
+
+try:
+    import secrets  # 不進版控；由 secrets.example.py 複製修改
+except ImportError:
+    secrets = None
+
+
+def log(*args):
+    print("[%d]" % time.ticks_ms(), *args)
+
+
+class App:
+    def __init__(self):
+        repo = JsonRepository(config.DATA_DIR, config.SNAPSHOT_NAME)
+        self.service = TicketingService(repo, config)
+        log("state loaded from:", repo.last_load_source or "seed (new)")
+        self.rfid = None
+        self.display = None
+        self.feedback = None
+        self.button = None
+        self.wifi_ip = None
+        self._init_hardware()
+
+    # ------------------------------------------------------------------
+    def _init_hardware(self):
+        from machine import Pin, SPI, I2C, PWM
+
+        try:
+            from drivers.mfrc522 import MFRC522
+            from drivers.rfid import RfidReader
+            spi = SPI(config.RFID_SPI_ID, baudrate=config.RFID_SPI_BAUDRATE, polarity=0, phase=0,
+                      sck=Pin(config.PIN_RFID_SCK), mosi=Pin(config.PIN_RFID_MOSI),
+                      miso=Pin(config.PIN_RFID_MISO))
+            dev = MFRC522(spi, Pin(config.PIN_RFID_CS, Pin.OUT), Pin(config.PIN_RFID_RST, Pin.OUT))
+            log("RC522 version: 0x%02X" % dev.version())
+            self.rfid = RfidReader(dev, config.RFID_ABSENT_POLLS)
+        except Exception as e:
+            log("RFID init failed:", e)
+
+        try:
+            from drivers.sh1106 import SH1106
+            from drivers.display import Display
+            i2c = I2C(config.OLED_I2C_ID, sda=Pin(config.PIN_OLED_SDA), scl=Pin(config.PIN_OLED_SCL),
+                      freq=config.OLED_I2C_FREQ)
+            oled = SH1106(i2c, config.OLED_I2C_ADDR, config.OLED_WIDTH, config.OLED_HEIGHT,
+                          config.OLED_COLUMN_OFFSET)
+            self.display = Display(oled, config.RESULT_SCREEN_MS)
+        except Exception as e:
+            log("OLED init failed:", e)
+
+        try:
+            from drivers.feedback import Feedback
+            pwm = PWM(Pin(config.PIN_BUZZER))
+            self.feedback = Feedback(Pin(config.PIN_LED_GREEN, Pin.OUT), Pin(config.PIN_LED_RED, Pin.OUT),
+                                     pwm, config.LED_ON_MS, config.BUZZER_OK, config.BUZZER_FAIL,
+                                     config.BUZZER_ACTIVE_HIGH)
+        except Exception as e:
+            log("feedback init failed:", e)
+
+        try:
+            self.button = Pin(config.PIN_BUTTON, Pin.IN, Pin.PULL_UP)
+        except Exception as e:
+            log("button init failed:", e)
+
+    # ------------------------------------------------------------------
+    def on_result(self, result):
+        log("result:", result)
+        if self.display is not None:
+            try:
+                self.display.show_result(result, time.ticks_ms())
+            except Exception as e:
+                log("display error:", e)
+        if self.feedback is not None:
+            self.feedback.signal(result.get("ok", False))
+
+    async def rfid_task(self):
+        while True:
+            uid = self.rfid.poll()
+            if uid is not None:
+                self.on_result(self.service.tap(uid))
+            await asyncio.sleep_ms(config.RFID_POLL_MS)
+
+    async def button_task(self):
+        # 站點推進（Q1 暫定：實體按鈕為核心方式）
+        from drivers.feedback import ButtonDebouncer
+        deb = ButtonDebouncer(config.BUTTON_DEBOUNCE_MS)
+        while True:
+            pressed = self.button.value() == 0  # PULL_UP：按下為 0
+            if deb.update(pressed, time.ticks_ms()):
+                self.on_result(self.service.advance_stop())
+            await asyncio.sleep_ms(config.BUTTON_POLL_MS)
+
+    async def display_task(self):
+        while True:
+            try:
+                self.display.tick(time.ticks_ms(), self.service.status(), self.wifi_ip)
+            except Exception as e:
+                log("display error:", e)
+            await asyncio.sleep_ms(100)
+
+    async def wifi_task(self):
+        """非阻塞連線；失敗時定期重試，期間刷卡照常運作。"""
+        ssid = getattr(secrets, "WIFI_SSID", "") if secrets else ""
+        if not ssid:
+            log("Wi-Fi disabled: secrets.py missing or WIFI_SSID empty")
+            return
+        import network
+        wlan = network.WLAN(network.STA_IF)
+        wlan.active(True)
+        server_started = False
+        while True:
+            if not wlan.isconnected():
+                self.wifi_ip = None
+                log("Wi-Fi connecting to", ssid)
+                try:
+                    wlan.disconnect()  # 清掉上一次未完成的連線嘗試
+                except Exception:
+                    pass
+                try:
+                    wlan.connect(ssid, getattr(secrets, "WIFI_PASSWORD", ""))
+                except Exception as e:
+                    log("Wi-Fi connect error:", e)
+                waited = 0
+                while not wlan.isconnected() and waited < config.WIFI_RETRY_MS:
+                    await asyncio.sleep_ms(250)
+                    waited += 250
+            if wlan.isconnected():
+                ip = wlan.ifconfig()[0]
+                if ip != self.wifi_ip:
+                    self.wifi_ip = ip
+                    log("Wi-Fi connected, IP:", ip)
+                if not server_started:
+                    try:
+                        await self.start_http()
+                        server_started = True
+                    except Exception as e:  # 下一輪再試，不讓 Wi-Fi 監控協程結束
+                        log("HTTP server start failed:", e)
+            await asyncio.sleep_ms(2000)
+
+    async def start_http(self):
+        from web.api import Api
+        from web.server import HttpServer
+        token = getattr(secrets, "ADMIN_TOKEN", "") if secrets else ""
+        api = Api(self.service, token, "/web/static",
+                  config.API_TRANSACTIONS_DEFAULT, config.API_TRANSACTIONS_MAX)
+        server = HttpServer(api, config.HTTP_PORT, config.HTTP_MAX_REQUEST_BYTES,
+                            config.HTTP_READ_TIMEOUT_MS, config.HTTP_MAX_CONNECTIONS)
+        await server.start()
+        log("HTTP server on port", config.HTTP_PORT)
+
+    async def run(self):
+        if self.rfid is not None:
+            asyncio.create_task(self.rfid_task())
+        if self.button is not None:
+            asyncio.create_task(self.button_task())
+        if self.display is not None:
+            asyncio.create_task(self.display_task())
+        asyncio.create_task(self.wifi_task())
+        while True:
+            gc.collect()
+            await asyncio.sleep_ms(5000)
+
+
+def main():
+    app = App()
+    asyncio.run(app.run())
+
+
+main()
