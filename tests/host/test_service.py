@@ -1,0 +1,283 @@
+# F2、F4 核心流程（T01–T08、T11–T13、T17）
+from helpers import make_service, advance_to, MemoryRepo, UID1, UID2, UID3
+
+
+def test_t01_cards_map_to_accounts():
+    svc = make_service()
+    assert svc.tap(UID1)["passenger_id"] == "P001"
+    assert svc.tap(UID2)["passenger_id"] == "P002"
+    assert svc.tap(UID3)["passenger_id"] == "P003"
+
+
+def test_t02_unknown_card_no_change():
+    repo = MemoryRepo()
+    svc = make_service(repo)
+    before = repo.saves
+    r = svc.tap("DEADBEEF")
+    assert not r["ok"] and r["code"] == "UNKNOWN_CARD"
+    assert repo.saves == before
+    assert svc.state["transactions"] == []
+
+
+def test_t03_board_a_alight_d():
+    svc = make_service()
+    r = svc.tap(UID1)
+    assert r["ok"] and r["code"] == "BOARDED" and r["stop"] == "A"
+    advance_to(svc, 3)
+    r = svc.tap(UID1)
+    assert r["ok"] and r["code"] == "ALIGHTED"
+    assert r["fare"] == 25 and r["balance"] == 75
+    types = [t["type"] for t in svc.state["transactions"]]
+    assert types == ["BOARD", "ALIGHT", "FARE"]
+    assert [t["amount"] for t in svc.state["transactions"] if t["type"] == "FARE"] == [-25]
+    assert svc.passengers()[0]["state"] == "IDLE"
+
+
+def test_t04_interleaved_passengers():
+    svc = make_service()
+    svc.tap(UID1)               # P001 A 上車
+    advance_to(svc, 1)
+    svc.tap(UID2)               # P002 B 上車
+    assert svc.status()["on_board_count"] == 2
+    advance_to(svc, 2)
+    r1 = svc.tap(UID1)          # P001 C 下車：一般 2 段 = 20
+    assert r1["fare"] == 20 and r1["balance"] == 80
+    advance_to(svc, 4)
+    r2 = svc.tap(UID2)          # P002 E 下車：學生 3 段 = 12 + 8 = 20
+    assert r2["fare"] == 20 and r2["balance"] == 80
+    assert svc.status()["on_board_count"] == 0
+
+
+def test_t05_same_stop_repeat_tap():
+    svc = make_service()
+    svc.tap(UID1)
+    r = svc.tap(UID1)
+    assert not r["ok"] and r["code"] == "ALREADY_BOARDED"
+    assert len(svc.state["transactions"]) == 1
+    assert svc.passengers()[0]["state"] == "ON_BUS"
+
+
+def test_cannot_board_at_terminal():
+    svc = make_service()
+    advance_to(svc, 4)
+    r = svc.tap(UID1)
+    assert not r["ok"] and r["code"] == "NO_FURTHER_STOPS"
+
+
+def test_min_boarding_balance():
+    svc = make_service(MIN_BOARDING_BALANCE=50)
+    r = svc.tap(UID3)  # 餘額 20
+    assert r["code"] == "LOW_BALANCE"
+    assert svc.tap(UID1)["code"] == "BOARDED"
+
+
+def test_t08_insufficient_goes_pending():
+    svc = make_service()
+    svc.tap(UID3)               # 餘額 20，A 上車
+    advance_to(svc, 3)          # D：車資 25
+    r = svc.tap(UID3)
+    assert not r["ok"] and r["code"] == "INSUFFICIENT_BALANCE"
+    assert r["balance"] == 20 and r["fare"] == 25
+    p3 = [p for p in svc.passengers() if p["id"] == "P003"][0]
+    assert p3["state"] == "PENDING" and p3["pending_fare"] == 25
+    st = svc.status()
+    assert st["on_board_count"] == 0 and st["pending_count"] == 1
+    # 不可出現負餘額，也沒有 FARE 交易
+    assert all(t["type"] != "FARE" for t in svc.state["transactions"])
+
+
+def test_pending_cannot_board_and_retry_tap():
+    svc = make_service()
+    svc.tap(UID3)
+    advance_to(svc, 3)
+    svc.tap(UID3)
+    r = svc.tap(UID3)
+    assert r["code"] == "PENDING_UNPAID"
+    assert svc.passengers()[2]["state"] == "PENDING"
+
+
+def test_pending_settled_by_topup():
+    svc = make_service()
+    svc.tap(UID3)
+    advance_to(svc, 3)
+    svc.tap(UID3)
+    r = svc.topup("P003", 10, "req-1")
+    assert r["ok"] and r["settled_transaction_id"] is not None
+    assert r["balance"] == 5   # 20 + 10 - 25
+    assert svc.passengers()[2]["state"] == "IDLE"
+
+
+def test_pending_settled_by_tap_when_auto_settle_off():
+    svc = make_service(SETTLE_PENDING_ON_TOPUP=False)
+    svc.tap(UID3)
+    advance_to(svc, 3)
+    svc.tap(UID3)
+    r = svc.topup("P003", 10, "req-1")
+    assert r["settled_transaction_id"] is None
+    r = svc.tap(UID3)
+    assert r["ok"] and r["code"] == "PENDING_SETTLED" and r["balance"] == 5
+
+
+def test_t11_topup_dedup():
+    svc = make_service()
+    r1 = svc.topup("P001", 50, "demo-topup-001")
+    r2 = svc.topup("P001", 50, "demo-topup-001")
+    assert r1["ok"] and r2["ok"] and r2["duplicate"]
+    assert r1["transaction_id"] == r2["transaction_id"]
+    assert svc.passengers()[0]["balance"] == 150
+    assert len(svc.state["transactions"]) == 1
+
+
+def test_topup_request_id_conflict():
+    svc = make_service()
+    svc.topup("P001", 50, "x")
+    r = svc.topup("P001", 60, "x")
+    assert not r["ok"] and r["code"] == "REQUEST_ID_CONFLICT"
+
+
+def test_t10_invalid_topups():
+    svc = make_service()
+    for amount in (0, -5, 1.5, "10", True, None, 1001):
+        r = svc.topup("P001", amount, "r-%s" % amount)
+        assert not r["ok"] and r["code"] == "INVALID_AMOUNT", amount
+    assert svc.topup("P999", 10, "r-x")["code"] == "UNKNOWN_PASSENGER"
+    assert svc.topup("P001", 10, "")["code"] == "INVALID_REQUEST_ID"
+    assert svc.topup("P001", 10, None)["code"] == "INVALID_REQUEST_ID"
+    assert svc.passengers()[0]["balance"] == 100
+    assert svc.state["transactions"] == []
+
+
+def test_balance_limit():
+    svc = make_service(MAX_BALANCE=150)
+    assert svc.topup("P001", 60, "a")["code"] == "BALANCE_LIMIT"
+    assert svc.topup("P001", 50, "b")["ok"]
+
+
+def test_request_id_cache_bounded():
+    svc = make_service(MAX_REQUEST_IDS=3)
+    for i in range(5):
+        svc.topup("P001", 1, "r%d" % i)
+    assert len(svc.state["request_results"]) == 3
+    assert "r0" not in svc.state["request_results"]
+
+
+def test_t12_restore_after_restart():
+    repo = MemoryRepo()
+    svc = make_service(repo)
+    svc.tap(UID1)
+    advance_to(svc, 2)
+    svc.topup("P002", 30, "t12")
+    svc2 = make_service(repo)
+    assert svc2.restored
+    assert svc2.status()["current_stop"] == "C"
+    assert svc2.passengers()[0]["state"] == "ON_BUS"
+    assert svc2.passengers()[1]["balance"] == 130
+    r = svc2.tap(UID1)
+    assert r["code"] == "ALIGHTED" and r["fare"] == 20
+    # 重啟後去重紀錄仍有效
+    assert svc2.topup("P002", 30, "t12")["duplicate"]
+    assert svc2.passengers()[1]["balance"] == 130
+
+
+def test_t13_save_failure_rolls_back():
+    repo = MemoryRepo()
+    svc = make_service(repo)
+    svc.tap(UID1)
+    advance_to(svc, 3)
+    repo.fail = True
+    r = svc.tap(UID1)
+    assert not r["ok"] and r["code"] == "SAVE_FAILED"
+    assert svc.passengers()[0]["balance"] == 100
+    assert svc.passengers()[0]["state"] == "ON_BUS"
+    r = svc.topup("P001", 10, "f1")
+    assert r["code"] == "SAVE_FAILED"
+    assert "f1" not in svc.state["request_results"]
+    assert svc.advance_stop()["code"] == "SAVE_FAILED"
+    assert svc.status()["current_stop"] == "D"
+    repo.fail = False
+    r = svc.tap(UID1)
+    assert r["ok"] and r["balance"] == 75
+
+
+def test_sequence_increments_and_persists():
+    repo = MemoryRepo()
+    svc = make_service(repo)
+    svc.topup("P001", 1, "a")
+    svc.topup("P001", 1, "b")
+    svc2 = make_service(repo)
+    r = svc2.topup("P001", 1, "c")
+    seqs = [t["sequence"] for t in svc2.state["transactions"]]
+    assert seqs == [1, 2, 3]
+    assert r["transaction_id"] == "T000003"
+
+
+def test_t17_terminal_blocks_new_run_with_passengers():
+    svc = make_service()
+    svc.tap(UID1)
+    advance_to(svc, 4)
+    r = svc.advance_stop()
+    assert not r["ok"] and r["code"] == "RUN_HAS_PASSENGERS" and r["on_board"] == 1
+    assert svc.passengers()[0]["state"] == "ON_BUS"
+    svc.tap(UID1)                 # 在終點下車
+    r = svc.advance_stop()
+    assert r["ok"] and r["code"] == "NEW_RUN"
+    st = svc.status()
+    assert st["current_stop"] == "A" and st["run_id"] == 2
+
+
+def test_new_run_allowed_with_pending():
+    svc = make_service()
+    svc.tap(UID3)
+    advance_to(svc, 4)
+    svc.tap(UID3)                 # 車資 35 > 20，轉 PENDING
+    assert svc.advance_stop()["code"] == "NEW_RUN"
+    assert svc.passengers()[2]["state"] == "PENDING"
+
+
+def test_transaction_cap_counts_dropped():
+    svc = make_service(MAX_TRANSACTIONS=3)
+    for i in range(5):
+        svc.topup("P001", 1, "c%d" % i)
+    assert len(svc.state["transactions"]) == 3
+    assert svc.status()["transactions_dropped"] == 2
+    assert [t["sequence"] for t in svc.transactions(10)] == [5, 4, 3]
+
+
+def test_transactions_newest_first_and_limit():
+    svc = make_service()
+    for i in range(4):
+        svc.topup("P001", 1, "n%d" % i)
+    txs = svc.transactions(2)
+    assert [t["sequence"] for t in txs] == [4, 3]
+    assert svc.transactions(0) == []
+
+
+def test_passengers_hide_full_uid():
+    svc = make_service()
+    for p in svc.passengers():
+        assert "uid" not in p
+        assert p["uid_masked"].startswith("*")
+
+
+def test_save_failure_restores_trip_and_counters():
+    # 淺層備份必須完整還原被修改的行程與序號
+    repo = MemoryRepo()
+    svc = make_service(repo)
+    svc.tap(UID3)                 # P003 餘額 20
+    advance_to(svc, 3)
+    before_seq = svc.state["next_seq"]
+    repo.fail = True
+    assert svc.tap(UID3)["code"] == "SAVE_FAILED"
+    trip = svc.state["active_trips"]["P003"]
+    assert trip["status"] == "ON_BUS" and trip["alighting_stop"] is None and trip["fare"] is None
+    assert svc.state["next_seq"] == before_seq
+    assert len(svc.state["transactions"]) == 1
+    repo.fail = False
+    assert svc.tap(UID3)["code"] == "INSUFFICIENT_BALANCE"
+
+
+def test_stored_topup_result_not_shared_with_caller():
+    svc = make_service()
+    r = svc.topup("P001", 5, "s1")
+    r["balance"] = -1
+    assert svc.topup("P001", 5, "s1")["balance"] == 105

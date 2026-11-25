@@ -1,0 +1,14 @@
+# Wi-Fi 帳密與管理密碼：只放在 Pico 上，不進版控
+firmware/secrets.py
+secrets.py
+
+# 裝置端執行資料
+firmware/data/
+state.json
+state.json.tmp
+state.json.bak
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
