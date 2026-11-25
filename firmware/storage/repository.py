@@ -2,8 +2,8 @@
 #
 # 單一 JSON 快照，包含帳戶、進行中行程、交易、序號與 request_id 結果。
 # 保存流程：
-#   1. 寫入 state.json.tmp
-#   2. 重新讀回並解析，確認內容可讀
+#   1. 以 json.dump 串流寫入 state.json.tmp（不先組出整份字串，降低 RAM 峰值）
+#   2. 重新讀回並解析，確認內容可讀且與記憶體狀態相同
 #   3. 刪除舊的 state.json.bak，把 state.json 改名為 state.json.bak
 #   4. 把 state.json.tmp 改名為 state.json
 # 讀取順序：state.json → state.json.bak。.tmp 可能是寫到一半的檔案，不採用。
@@ -21,6 +21,14 @@ import os
 class FileOps:
     """實際檔案系統操作。MicroPython 沒有 os.path，因此用 os.stat 判斷存在。"""
 
+    def write_json(self, path, obj):
+        with open(path, "w") as f:
+            json.dump(obj, f)
+
+    def read_json(self, path):
+        with open(path, "r") as f:
+            return json.load(f)
+
     def exists(self, path):
         try:
             os.stat(path)
@@ -37,14 +45,6 @@ class FileOps:
             cur = (cur + "/" + part) if cur else (prefix + part)
             if not self.exists(cur):
                 os.mkdir(cur)
-
-    def write_text(self, path, text):
-        with open(path, "w") as f:
-            f.write(text)
-
-    def read_text(self, path):
-        with open(path, "r") as f:
-            return f.read()
 
     def remove(self, path):
         os.remove(path)
@@ -73,8 +73,7 @@ class JsonRepository:
 
     def _read_json(self, path):
         try:
-            text = self.ops.read_text(path)
-            data = json.loads(text)
+            data = self.ops.read_json(path)
         except Exception:
             return None
         if not isinstance(data, dict):
@@ -96,11 +95,11 @@ class JsonRepository:
         """失敗時丟出 SaveError；呼叫端不得在失敗時回報交易成功。"""
         try:
             self._ensure_dir()
-            text = json.dumps(state)
-            self.ops.write_text(self.tmp_path, text)
+            self.ops.write_json(self.tmp_path, state)
             check = self._read_json(self.tmp_path)
             if check != state:
                 raise SaveError("verify failed")
+            check = None  # 盡早釋放讀回的副本
             if self.ops.exists(self.path):
                 if self.ops.exists(self.bak_path):
                     self.ops.remove(self.bak_path)

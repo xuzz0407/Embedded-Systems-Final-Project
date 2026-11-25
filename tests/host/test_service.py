@@ -257,3 +257,27 @@ def test_passengers_hide_full_uid():
     for p in svc.passengers():
         assert "uid" not in p
         assert p["uid_masked"].startswith("*")
+
+
+def test_save_failure_restores_trip_and_counters():
+    # 淺層備份必須完整還原被修改的行程與序號
+    repo = MemoryRepo()
+    svc = make_service(repo)
+    svc.tap(UID3)                 # P003 餘額 20
+    advance_to(svc, 3)
+    before_seq = svc.state["next_seq"]
+    repo.fail = True
+    assert svc.tap(UID3)["code"] == "SAVE_FAILED"
+    trip = svc.state["active_trips"]["P003"]
+    assert trip["status"] == "ON_BUS" and trip["alighting_stop"] is None and trip["fare"] is None
+    assert svc.state["next_seq"] == before_seq
+    assert len(svc.state["transactions"]) == 1
+    repo.fail = False
+    assert svc.tap(UID3)["code"] == "INSUFFICIENT_BALANCE"
+
+
+def test_stored_topup_result_not_shared_with_caller():
+    svc = make_service()
+    r = svc.topup("P001", 5, "s1")
+    r["balance"] = -1
+    assert svc.topup("P001", 5, "s1")["balance"] == 105

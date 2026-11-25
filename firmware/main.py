@@ -133,6 +133,10 @@ class App:
                 self.wifi_ip = None
                 log("Wi-Fi connecting to", ssid)
                 try:
+                    wlan.disconnect()  # 清掉上一次未完成的連線嘗試
+                except Exception:
+                    pass
+                try:
                     wlan.connect(ssid, getattr(secrets, "WIFI_PASSWORD", ""))
                 except Exception as e:
                     log("Wi-Fi connect error:", e)
@@ -146,8 +150,11 @@ class App:
                     self.wifi_ip = ip
                     log("Wi-Fi connected, IP:", ip)
                 if not server_started:
-                    await self.start_http()
-                    server_started = True
+                    try:
+                        await self.start_http()
+                        server_started = True
+                    except Exception as e:  # 下一輪再試，不讓 Wi-Fi 監控協程結束
+                        log("HTTP server start failed:", e)
             await asyncio.sleep_ms(2000)
 
     async def start_http(self):

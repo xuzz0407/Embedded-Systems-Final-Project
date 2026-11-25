@@ -70,7 +70,7 @@ tests/
 | 計費、FSM、扣款、儲值、去重、交易上限（`core/`） | 電腦端測試通過（CPython 3.13 + pytest；MicroPython 1.22 unix port） |
 | JSON 快照保存、備份回復、寫入失敗回滾（`storage/`） | 電腦端以模擬檔案系統錯誤測試通過；**Pico 上 LittleFS 的斷電行為未測**（T12、T13 需實機） |
 | API 路由、輸入驗證、管理密碼（`web/api.py`） | 電腦端測試通過 |
-| HTTP Server（`web/server.py`） | 在 MicroPython unix port 上跑過：查詢、儲值、重送去重、請求過大 413；**Pico 2 W 上未測** |
+| HTTP Server（`web/server.py`） | 在 MicroPython unix port 上跑過：查詢、儲值、重送去重、請求過大 413、讀取逾時 408、超過連線數 503；**Pico 2 W 上未測** |
 | Dashboard 前端 | 以桌面瀏覽器連 unix port 伺服器測過，含手機寬度 |
 | `main.py` 整體組裝 | 以假的 `machine` 模組在 unix port 上跑過開機、刷卡、按鈕推站；**實機未測** |
 | RC522 驅動、SH1106 驅動、LED、蜂鳴器、按鈕、Wi-Fi | **完全未實機測試**，硬體到貨後依下方步驟驗證 |
