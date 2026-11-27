@@ -1,0 +1,252 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1000" width="1400" height="1000" font-family="'Noto Sans TC','PingFang TC','Microsoft JhengHei','WenQuanYi Zen Hei',sans-serif">
+<style>
+svg{--bg:#ffffff;--fg:#1f2933;--muted:#6b7680;--line:#9aa5b1;--mod:#f4f6f8;--pcb:#1e7f4f;--gnd:#222222;--dim:#b8c1c9}
+@media (prefers-color-scheme: dark){svg{--bg:#0f1418;--fg:#e6edf3;--muted:#9aa7b4;--line:#55616d;--mod:#1a222a;--pcb:#15603b;--gnd:#d0d7de;--dim:#4a5560}}
+</style>
+<rect width="1400" height="1000" fill="var(--bg)"/>
+<text x="40" y="48" font-size="24" text-anchor="start" font-weight="bold" fill="var(--fg)" >RFID 公車票證系統｜接線示意圖</text>
+<text x="40" y="74" font-size="13" text-anchor="start" font-weight="normal" fill="var(--muted)" >依 firmware/config.py 與 TECHNICAL_SPEC.md 2.2 節建議配置繪製（兩者一致），尚未在實物上驗證</text>
+<rect x="575" y="120" width="170" height="690" rx="10" fill="var(--pcb)"/>
+<rect x="632.0" y="102" width="56" height="26" rx="4" fill="#9aa5b1"/>
+<text x="660.0" y="96" font-size="11" text-anchor="middle" font-weight="normal" fill="var(--muted)" >USB</text>
+<text x="660.0" y="154" font-size="12" text-anchor="middle" font-weight="bold" fill="#fff" >Raspberry Pi Pico 2 W</text>
+<text x="660.0" y="172" font-size="10" text-anchor="middle" font-weight="normal" fill="#d5f5e3" >俯視，USB 朝上</text>
+<circle cx="560" cy="200" r="5" fill="var(--dim)" stroke="var(--bg)" stroke-width="1"/>
+<text x="583" y="204" font-size="9" text-anchor="start" font-weight="normal" fill="#bfe8cf" >1</text>
+<text x="601" y="204" font-size="11" text-anchor="start" font-weight="normal" fill="#a9d9bd" >GP0</text>
+<circle cx="560" cy="230" r="5" fill="var(--dim)" stroke="var(--bg)" stroke-width="1"/>
+<text x="583" y="234" font-size="9" text-anchor="start" font-weight="normal" fill="#bfe8cf" >2</text>
+<text x="601" y="234" font-size="11" text-anchor="start" font-weight="normal" fill="#a9d9bd" >GP1</text>
+<circle cx="560" cy="260" r="5" fill="var(--dim)" stroke="var(--bg)" stroke-width="1"/>
+<text x="583" y="264" font-size="9" text-anchor="start" font-weight="normal" fill="#bfe8cf" >3</text>
+<text x="601" y="264" font-size="11" text-anchor="start" font-weight="normal" fill="#a9d9bd" >GND</text>
+<circle cx="560" cy="290" r="5" fill="#e67e22" stroke="var(--bg)" stroke-width="1"/>
+<text x="583" y="294" font-size="9" text-anchor="start" font-weight="normal" fill="#bfe8cf" >4</text>
+<text x="601" y="294" font-size="11" text-anchor="start" font-weight="bold" fill="#fff" >GP2</text>
+<circle cx="560" cy="320" r="5" fill="#2980b9" stroke="var(--bg)" stroke-width="1"/>
+<text x="583" y="324" font-size="9" text-anchor="start" font-weight="normal" fill="#bfe8cf" >5</text>
+<text x="601" y="324" font-size="11" text-anchor="start" font-weight="bold" fill="#fff" >GP3</text>
+<circle cx="560" cy="350" r="5" fill="#8e44ad" stroke="var(--bg)" stroke-width="1"/>
+<text x="583" y="354" font-size="9" text-anchor="start" font-weight="normal" fill="#bfe8cf" >6</text>
+<text x="601" y="354" font-size="11" text-anchor="start" font-weight="bold" fill="#fff" >GP4</text>
+<circle cx="560" cy="380" r="5" fill="#16a085" stroke="var(--bg)" stroke-width="1"/>
+<text x="583" y="384" font-size="9" text-anchor="start" font-weight="normal" fill="#bfe8cf" >7</text>
+<text x="601" y="384" font-size="11" text-anchor="start" font-weight="bold" fill="#fff" >GP5</text>
+<circle cx="560" cy="410" r="5" fill="var(--dim)" stroke="var(--bg)" stroke-width="1"/>
+<text x="583" y="414" font-size="9" text-anchor="start" font-weight="normal" fill="#bfe8cf" >8</text>
+<text x="601" y="414" font-size="11" text-anchor="start" font-weight="normal" fill="#a9d9bd" >GND</text>
+<circle cx="560" cy="440" r="5" fill="#7f8c8d" stroke="var(--bg)" stroke-width="1"/>
+<text x="583" y="444" font-size="9" text-anchor="start" font-weight="normal" fill="#bfe8cf" >9</text>
+<text x="601" y="444" font-size="11" text-anchor="start" font-weight="bold" fill="#fff" >GP6</text>
+<circle cx="560" cy="470" r="5" fill="var(--dim)" stroke="var(--bg)" stroke-width="1"/>
+<text x="583" y="474" font-size="9" text-anchor="start" font-weight="normal" fill="#bfe8cf" >10</text>
+<text x="601" y="474" font-size="11" text-anchor="start" font-weight="normal" fill="#a9d9bd" >GP7</text>
+<circle cx="560" cy="500" r="5" fill="var(--dim)" stroke="var(--bg)" stroke-width="1"/>
+<text x="583" y="504" font-size="9" text-anchor="start" font-weight="normal" fill="#bfe8cf" >11</text>
+<text x="601" y="504" font-size="11" text-anchor="start" font-weight="normal" fill="#a9d9bd" >GP8</text>
+<circle cx="560" cy="530" r="5" fill="var(--dim)" stroke="var(--bg)" stroke-width="1"/>
+<text x="583" y="534" font-size="9" text-anchor="start" font-weight="normal" fill="#bfe8cf" >12</text>
+<text x="601" y="534" font-size="11" text-anchor="start" font-weight="normal" fill="#a9d9bd" >GP9</text>
+<circle cx="560" cy="560" r="5" fill="var(--dim)" stroke="var(--bg)" stroke-width="1"/>
+<text x="583" y="564" font-size="9" text-anchor="start" font-weight="normal" fill="#bfe8cf" >13</text>
+<text x="601" y="564" font-size="11" text-anchor="start" font-weight="normal" fill="#a9d9bd" >GND</text>
+<circle cx="560" cy="590" r="5" fill="var(--dim)" stroke="var(--bg)" stroke-width="1"/>
+<text x="583" y="594" font-size="9" text-anchor="start" font-weight="normal" fill="#bfe8cf" >14</text>
+<text x="601" y="594" font-size="11" text-anchor="start" font-weight="normal" fill="#a9d9bd" >GP10</text>
+<circle cx="560" cy="620" r="5" fill="var(--dim)" stroke="var(--bg)" stroke-width="1"/>
+<text x="583" y="624" font-size="9" text-anchor="start" font-weight="normal" fill="#bfe8cf" >15</text>
+<text x="601" y="624" font-size="11" text-anchor="start" font-weight="normal" fill="#a9d9bd" >GP11</text>
+<circle cx="560" cy="650" r="5" fill="var(--dim)" stroke="var(--bg)" stroke-width="1"/>
+<text x="583" y="654" font-size="9" text-anchor="start" font-weight="normal" fill="#bfe8cf" >16</text>
+<text x="601" y="654" font-size="11" text-anchor="start" font-weight="normal" fill="#a9d9bd" >GP12</text>
+<circle cx="560" cy="680" r="5" fill="var(--dim)" stroke="var(--bg)" stroke-width="1"/>
+<text x="583" y="684" font-size="9" text-anchor="start" font-weight="normal" fill="#bfe8cf" >17</text>
+<text x="601" y="684" font-size="11" text-anchor="start" font-weight="normal" fill="#a9d9bd" >GP13</text>
+<circle cx="560" cy="710" r="5" fill="var(--dim)" stroke="var(--bg)" stroke-width="1"/>
+<text x="583" y="714" font-size="9" text-anchor="start" font-weight="normal" fill="#bfe8cf" >18</text>
+<text x="601" y="714" font-size="11" text-anchor="start" font-weight="normal" fill="#a9d9bd" >GND</text>
+<circle cx="560" cy="740" r="5" fill="#27ae60" stroke="var(--bg)" stroke-width="1"/>
+<text x="583" y="744" font-size="9" text-anchor="start" font-weight="normal" fill="#bfe8cf" >19</text>
+<text x="601" y="744" font-size="11" text-anchor="start" font-weight="bold" fill="#fff" >GP14</text>
+<circle cx="560" cy="770" r="5" fill="#f1c40f" stroke="var(--bg)" stroke-width="1"/>
+<text x="583" y="774" font-size="9" text-anchor="start" font-weight="normal" fill="#bfe8cf" >20</text>
+<text x="601" y="774" font-size="11" text-anchor="start" font-weight="bold" fill="#fff" >GP15</text>
+<circle cx="760" cy="770" r="5" fill="#5d6d7e" stroke="var(--bg)" stroke-width="1"/>
+<text x="737" y="774" font-size="9" text-anchor="end" font-weight="normal" fill="#bfe8cf" >21</text>
+<text x="719" y="774" font-size="11" text-anchor="end" font-weight="bold" fill="#fff" >GP16</text>
+<circle cx="760" cy="740" r="5" fill="var(--dim)" stroke="var(--bg)" stroke-width="1"/>
+<text x="737" y="744" font-size="9" text-anchor="end" font-weight="normal" fill="#bfe8cf" >22</text>
+<text x="719" y="744" font-size="11" text-anchor="end" font-weight="normal" fill="#a9d9bd" >GP17</text>
+<circle cx="760" cy="710" r="5" fill="var(--dim)" stroke="var(--bg)" stroke-width="1"/>
+<text x="737" y="714" font-size="9" text-anchor="end" font-weight="normal" fill="#bfe8cf" >23</text>
+<text x="719" y="714" font-size="11" text-anchor="end" font-weight="normal" fill="#a9d9bd" >GND</text>
+<circle cx="760" cy="680" r="5" fill="#2ecc71" stroke="var(--bg)" stroke-width="1"/>
+<text x="737" y="684" font-size="9" text-anchor="end" font-weight="normal" fill="#bfe8cf" >24</text>
+<text x="719" y="684" font-size="11" text-anchor="end" font-weight="bold" fill="#fff" >GP18</text>
+<circle cx="760" cy="650" r="5" fill="#e74c3c" stroke="var(--bg)" stroke-width="1"/>
+<text x="737" y="654" font-size="9" text-anchor="end" font-weight="normal" fill="#bfe8cf" >25</text>
+<text x="719" y="654" font-size="11" text-anchor="end" font-weight="bold" fill="#fff" >GP19</text>
+<circle cx="760" cy="620" r="5" fill="#d35400" stroke="var(--bg)" stroke-width="1"/>
+<text x="737" y="624" font-size="9" text-anchor="end" font-weight="normal" fill="#bfe8cf" >26</text>
+<text x="719" y="624" font-size="11" text-anchor="end" font-weight="bold" fill="#fff" >GP20</text>
+<circle cx="760" cy="590" r="5" fill="var(--dim)" stroke="var(--bg)" stroke-width="1"/>
+<text x="737" y="594" font-size="9" text-anchor="end" font-weight="normal" fill="#bfe8cf" >27</text>
+<text x="719" y="594" font-size="11" text-anchor="end" font-weight="normal" fill="#a9d9bd" >GP21</text>
+<circle cx="760" cy="560" r="5" fill="var(--dim)" stroke="var(--bg)" stroke-width="1"/>
+<text x="737" y="564" font-size="9" text-anchor="end" font-weight="normal" fill="#bfe8cf" >28</text>
+<text x="719" y="564" font-size="11" text-anchor="end" font-weight="normal" fill="#a9d9bd" >GND</text>
+<circle cx="760" cy="530" r="5" fill="var(--dim)" stroke="var(--bg)" stroke-width="1"/>
+<text x="737" y="534" font-size="9" text-anchor="end" font-weight="normal" fill="#bfe8cf" >29</text>
+<text x="719" y="534" font-size="11" text-anchor="end" font-weight="normal" fill="#a9d9bd" >GP22</text>
+<circle cx="760" cy="500" r="5" fill="var(--dim)" stroke="var(--bg)" stroke-width="1"/>
+<text x="737" y="504" font-size="9" text-anchor="end" font-weight="normal" fill="#bfe8cf" >30</text>
+<text x="719" y="504" font-size="11" text-anchor="end" font-weight="normal" fill="#a9d9bd" >RUN</text>
+<circle cx="760" cy="470" r="5" fill="var(--dim)" stroke="var(--bg)" stroke-width="1"/>
+<text x="737" y="474" font-size="9" text-anchor="end" font-weight="normal" fill="#bfe8cf" >31</text>
+<text x="719" y="474" font-size="11" text-anchor="end" font-weight="normal" fill="#a9d9bd" >GP26</text>
+<circle cx="760" cy="440" r="5" fill="var(--dim)" stroke="var(--bg)" stroke-width="1"/>
+<text x="737" y="444" font-size="9" text-anchor="end" font-weight="normal" fill="#bfe8cf" >32</text>
+<text x="719" y="444" font-size="11" text-anchor="end" font-weight="normal" fill="#a9d9bd" >GP27</text>
+<circle cx="760" cy="410" r="5" fill="var(--dim)" stroke="var(--bg)" stroke-width="1"/>
+<text x="737" y="414" font-size="9" text-anchor="end" font-weight="normal" fill="#bfe8cf" >33</text>
+<text x="719" y="414" font-size="11" text-anchor="end" font-weight="normal" fill="#a9d9bd" >GND</text>
+<circle cx="760" cy="380" r="5" fill="var(--dim)" stroke="var(--bg)" stroke-width="1"/>
+<text x="737" y="384" font-size="9" text-anchor="end" font-weight="normal" fill="#bfe8cf" >34</text>
+<text x="719" y="384" font-size="11" text-anchor="end" font-weight="normal" fill="#a9d9bd" >GP28</text>
+<circle cx="760" cy="350" r="5" fill="var(--dim)" stroke="var(--bg)" stroke-width="1"/>
+<text x="737" y="354" font-size="9" text-anchor="end" font-weight="normal" fill="#bfe8cf" >35</text>
+<text x="719" y="354" font-size="11" text-anchor="end" font-weight="normal" fill="#a9d9bd" >ADC_VREF</text>
+<circle cx="760" cy="320" r="5" fill="#c0392b" stroke="var(--bg)" stroke-width="1"/>
+<text x="737" y="324" font-size="9" text-anchor="end" font-weight="normal" fill="#bfe8cf" >36</text>
+<text x="719" y="324" font-size="11" text-anchor="end" font-weight="bold" fill="#fff" >3V3(OUT)</text>
+<circle cx="760" cy="290" r="5" fill="var(--dim)" stroke="var(--bg)" stroke-width="1"/>
+<text x="737" y="294" font-size="9" text-anchor="end" font-weight="normal" fill="#bfe8cf" >37</text>
+<text x="719" y="294" font-size="11" text-anchor="end" font-weight="normal" fill="#a9d9bd" >3V3_EN</text>
+<circle cx="760" cy="260" r="5" fill="#555555" stroke="var(--bg)" stroke-width="1"/>
+<text x="737" y="264" font-size="9" text-anchor="end" font-weight="normal" fill="#bfe8cf" >38</text>
+<text x="719" y="264" font-size="11" text-anchor="end" font-weight="bold" fill="#fff" >GND</text>
+<circle cx="760" cy="230" r="5" fill="var(--dim)" stroke="var(--bg)" stroke-width="1"/>
+<text x="737" y="234" font-size="9" text-anchor="end" font-weight="normal" fill="#bfe8cf" >39</text>
+<text x="719" y="234" font-size="11" text-anchor="end" font-weight="normal" fill="#a9d9bd" >VSYS</text>
+<circle cx="760" cy="200" r="5" fill="var(--dim)" stroke="var(--bg)" stroke-width="1"/>
+<text x="737" y="204" font-size="9" text-anchor="end" font-weight="normal" fill="#bfe8cf" >40</text>
+<text x="719" y="204" font-size="11" text-anchor="end" font-weight="normal" fill="#a9d9bd" >VBUS</text>
+<rect x="80" y="200" width="220" height="300" rx="8" fill="var(--mod)" stroke="var(--line)" stroke-width="1.5"/>
+<text x="94" y="224" font-size="15" text-anchor="start" font-weight="bold" fill="var(--fg)" >RC522 RFID</text>
+<text x="94" y="242" font-size="11" text-anchor="start" font-weight="normal" fill="var(--muted)" >MFRC522・SPI・3.3V</text>
+<circle cx="300" cy="260" r="4" fill="var(--bg)" stroke="var(--fg)" stroke-width="1.5"/>
+<text x="290" y="264" font-size="12" text-anchor="end" font-weight="normal" fill="var(--fg)" >SDA(SS)</text>
+<circle cx="300" cy="290" r="4" fill="var(--bg)" stroke="var(--fg)" stroke-width="1.5"/>
+<text x="290" y="294" font-size="12" text-anchor="end" font-weight="normal" fill="var(--fg)" >SCK</text>
+<circle cx="300" cy="320" r="4" fill="var(--bg)" stroke="var(--fg)" stroke-width="1.5"/>
+<text x="290" y="324" font-size="12" text-anchor="end" font-weight="normal" fill="var(--fg)" >MOSI</text>
+<circle cx="300" cy="350" r="4" fill="var(--bg)" stroke="var(--fg)" stroke-width="1.5"/>
+<text x="290" y="354" font-size="12" text-anchor="end" font-weight="normal" fill="var(--fg)" >MISO</text>
+<circle cx="300" cy="380" r="4" fill="var(--bg)" stroke="var(--fg)" stroke-width="1.5"/>
+<text x="290" y="384" font-size="12" text-anchor="end" font-weight="normal" fill="var(--fg)" >IRQ</text>
+<circle cx="300" cy="410" r="4" fill="var(--bg)" stroke="var(--fg)" stroke-width="1.5"/>
+<text x="290" y="414" font-size="12" text-anchor="end" font-weight="normal" fill="var(--fg)" >GND</text>
+<circle cx="300" cy="440" r="4" fill="var(--bg)" stroke="var(--fg)" stroke-width="1.5"/>
+<text x="290" y="444" font-size="12" text-anchor="end" font-weight="normal" fill="var(--fg)" >RST</text>
+<circle cx="300" cy="470" r="4" fill="var(--bg)" stroke="var(--fg)" stroke-width="1.5"/>
+<text x="290" y="474" font-size="12" text-anchor="end" font-weight="normal" fill="var(--fg)" >3.3V</text>
+<polyline points="300,290 470,290 470,290 560,290" fill="none" stroke="#e67e22" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="300,320 450,320 450,320 560,320" fill="none" stroke="#2980b9" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="300,350 430,350 430,350 560,350" fill="none" stroke="#8e44ad" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="300,440 470,440 470,440 560,440" fill="none" stroke="#7f8c8d" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="300,260 510,260 510,380 560,380" fill="none" stroke="#16a085" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="300" y1="380" x2="330" y2="380" stroke="var(--muted)" stroke-width="2" stroke-dasharray="4 3"/>
+<text x="338" y="384" font-size="11" text-anchor="start" font-weight="normal" fill="var(--muted)" >不接（輪詢）</text>
+<polyline points="300,410 340,410" fill="none" stroke="var(--gnd)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="340" y="399" width="46" height="22" rx="4" fill="var(--gnd)"/>
+<text x="363.0" y="415" font-size="12" text-anchor="middle" font-weight="bold" fill="var(--bg)" >GND</text>
+<polyline points="300,470 340,470" fill="none" stroke="#c0392b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="340" y="459" width="46" height="22" rx="4" fill="#c0392b"/>
+<text x="363.0" y="475" font-size="12" text-anchor="middle" font-weight="bold" fill="#fff" >3V3</text>
+<rect x="80" y="600" width="220" height="190" rx="8" fill="var(--mod)" stroke="var(--line)" stroke-width="1.5"/>
+<text x="94" y="624" font-size="15" text-anchor="start" font-weight="bold" fill="var(--fg)" >OLED 1.3 吋</text>
+<text x="94" y="642" font-size="11" text-anchor="start" font-weight="normal" fill="var(--muted)" >SH1106・128×64・I2C</text>
+<circle cx="300" cy="670" r="4" fill="var(--bg)" stroke="var(--fg)" stroke-width="1.5"/>
+<text x="290" y="674" font-size="12" text-anchor="end" font-weight="normal" fill="var(--fg)" >GND</text>
+<circle cx="300" cy="700" r="4" fill="var(--bg)" stroke="var(--fg)" stroke-width="1.5"/>
+<text x="290" y="704" font-size="12" text-anchor="end" font-weight="normal" fill="var(--fg)" >VCC</text>
+<circle cx="300" cy="730" r="4" fill="var(--bg)" stroke="var(--fg)" stroke-width="1.5"/>
+<text x="290" y="734" font-size="12" text-anchor="end" font-weight="normal" fill="var(--fg)" >SCL</text>
+<circle cx="300" cy="760" r="4" fill="var(--bg)" stroke="var(--fg)" stroke-width="1.5"/>
+<text x="290" y="764" font-size="12" text-anchor="end" font-weight="normal" fill="var(--fg)" >SDA</text>
+<polyline points="300,670 340,670" fill="none" stroke="var(--gnd)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="340" y="659" width="46" height="22" rx="4" fill="var(--gnd)"/>
+<text x="363.0" y="675" font-size="12" text-anchor="middle" font-weight="bold" fill="var(--bg)" >GND</text>
+<polyline points="300,700 340,700" fill="none" stroke="#c0392b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="340" y="689" width="46" height="22" rx="4" fill="#c0392b"/>
+<text x="363.0" y="705" font-size="12" text-anchor="middle" font-weight="bold" fill="#fff" >3V3</text>
+<polyline points="300,730 530,730 530,770 560,770" fill="none" stroke="#f1c40f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="300,760 450,760 450,740 560,740" fill="none" stroke="#27ae60" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="760,320 800,320" fill="none" stroke="#c0392b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="800" y="309" width="46" height="22" rx="4" fill="#c0392b"/>
+<text x="823.0" y="325" font-size="12" text-anchor="middle" font-weight="bold" fill="#fff" >3V3</text>
+<polyline points="760,260 800,260" fill="none" stroke="var(--gnd)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="800" y="249" width="46" height="22" rx="4" fill="var(--gnd)"/>
+<text x="823.0" y="265" font-size="12" text-anchor="middle" font-weight="bold" fill="var(--bg)" >GND</text>
+<text x="860" y="324" font-size="11" text-anchor="start" font-weight="normal" fill="var(--muted)" >← 接麵包板 + 排，供給 RC522 / OLED / 蜂鳴器</text>
+<text x="860" y="264" font-size="11" text-anchor="start" font-weight="normal" fill="var(--muted)" >← 接麵包板 − 排，所有模組共地</text>
+<rect x="1100" y="465" width="230" height="115" rx="8" fill="var(--mod)" stroke="var(--line)" stroke-width="1.5"/>
+<text x="1316" y="489" font-size="15" text-anchor="end" font-weight="bold" fill="var(--fg)" >蜂鳴器模組</text>
+<text x="1316" y="507" font-size="11" text-anchor="end" font-weight="normal" fill="var(--muted)" >無源・附驅動電路・PWM</text>
+<circle cx="1100" cy="500" r="4" fill="var(--bg)" stroke="var(--fg)" stroke-width="1.5"/>
+<text x="1110" y="504" font-size="12" text-anchor="start" font-weight="normal" fill="var(--fg)" >SIG</text>
+<circle cx="1100" cy="530" r="4" fill="var(--bg)" stroke="var(--fg)" stroke-width="1.5"/>
+<text x="1110" y="534" font-size="12" text-anchor="start" font-weight="normal" fill="var(--fg)" >VCC</text>
+<circle cx="1100" cy="560" r="4" fill="var(--bg)" stroke="var(--fg)" stroke-width="1.5"/>
+<text x="1110" y="564" font-size="12" text-anchor="start" font-weight="normal" fill="var(--fg)" >GND</text>
+<polyline points="760,620 820,620 820,500 1100,500" fill="none" stroke="#d35400" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1100,530 1060,530" fill="none" stroke="#c0392b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1014" y="519" width="46" height="22" rx="4" fill="#c0392b"/>
+<text x="1037.0" y="535" font-size="12" text-anchor="middle" font-weight="bold" fill="#fff" >3V3</text>
+<polyline points="1100,560 1060,560" fill="none" stroke="var(--gnd)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1014" y="549" width="46" height="22" rx="4" fill="var(--gnd)"/>
+<text x="1037.0" y="565" font-size="12" text-anchor="middle" font-weight="bold" fill="var(--bg)" >GND</text>
+<polyline points="760,650 840,650 840,640 960,640" fill="none" stroke="#e74c3c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="960,629 960,651 982,640" fill="#e74c3c" stroke="var(--fg)" stroke-width="1.5"/>
+<line x1="982" y1="629" x2="982" y2="651" stroke="var(--fg)" stroke-width="2"/>
+<path d="M972,626 l7,-9 M977,628 l7,-9" stroke="#e74c3c" stroke-width="2" fill="none"/>
+<text x="971" y="668" font-size="11" text-anchor="middle" font-weight="normal" fill="var(--fg)" >紅 LED</text>
+<text x="956" y="626" font-size="12" text-anchor="end" font-weight="bold" fill="var(--fg)" >+</text>
+<polyline points="982,640 1020,640" fill="none" stroke="#e74c3c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1020,640 1030,640" fill="none" stroke="#e74c3c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1030" y="632" width="40" height="16" rx="3" fill="#e8d9b5" stroke="#8a6d3b" stroke-width="1.5"/>
+<polyline points="1070,640 1080,640" fill="none" stroke="#e74c3c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1050" y="627" font-size="11" text-anchor="middle" font-weight="normal" fill="var(--fg)" >330 Ω</text>
+<polyline points="1080,640 1120,640" fill="none" stroke="var(--gnd)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1120" y="629" width="46" height="22" rx="4" fill="var(--gnd)"/>
+<text x="1143.0" y="645" font-size="12" text-anchor="middle" font-weight="bold" fill="var(--bg)" >GND</text>
+<polyline points="760,680 860,680 860,720 960,720" fill="none" stroke="#2ecc71" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="960,709 960,731 982,720" fill="#2ecc71" stroke="var(--fg)" stroke-width="1.5"/>
+<line x1="982" y1="709" x2="982" y2="731" stroke="var(--fg)" stroke-width="2"/>
+<path d="M972,706 l7,-9 M977,708 l7,-9" stroke="#2ecc71" stroke-width="2" fill="none"/>
+<text x="971" y="748" font-size="11" text-anchor="middle" font-weight="normal" fill="var(--fg)" >綠 LED</text>
+<text x="956" y="706" font-size="12" text-anchor="end" font-weight="bold" fill="var(--fg)" >+</text>
+<polyline points="982,720 1020,720" fill="none" stroke="#2ecc71" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1020,720 1030,720" fill="none" stroke="#2ecc71" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1030" y="712" width="40" height="16" rx="3" fill="#e8d9b5" stroke="#8a6d3b" stroke-width="1.5"/>
+<polyline points="1070,720 1080,720" fill="none" stroke="#2ecc71" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1050" y="707" font-size="11" text-anchor="middle" font-weight="normal" fill="var(--fg)" >330 Ω</text>
+<polyline points="1080,720 1120,720" fill="none" stroke="var(--gnd)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1120" y="709" width="46" height="22" rx="4" fill="var(--gnd)"/>
+<text x="1143.0" y="725" font-size="12" text-anchor="middle" font-weight="bold" fill="var(--bg)" >GND</text>
+<polyline points="760,770 800,770 800,820 980,820" fill="none" stroke="#5d6d7e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="980" cy="820" r="4" fill="var(--bg)" stroke="var(--fg)" stroke-width="2"/>
+<circle cx="1040" cy="820" r="4" fill="var(--bg)" stroke="var(--fg)" stroke-width="2"/>
+<line x1="976" y1="806" x2="1044" y2="806" stroke="var(--fg)" stroke-width="2.5"/>
+<line x1="1010" y1="806" x2="1010" y2="794" stroke="var(--fg)" stroke-width="2.5"/>
+<text x="1010" y="846" font-size="11" text-anchor="middle" font-weight="normal" fill="var(--fg)" >按鈕（推進站點）</text>
+<polyline points="1044,820 1080,820" fill="none" stroke="#5d6d7e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1080,820 1120,820" fill="none" stroke="var(--gnd)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1120" y="809" width="46" height="22" rx="4" fill="var(--gnd)"/>
+<text x="1143.0" y="825" font-size="12" text-anchor="middle" font-weight="bold" fill="var(--bg)" >GND</text>
+<text x="808" y="864" font-size="11" text-anchor="start" font-weight="normal" fill="var(--muted)" >內建 PULL_UP：放開 = 1，按下 = 0</text>
+<text x="40" y="900" font-size="14" text-anchor="start" font-weight="bold" fill="var(--fg)" >注意事項</text>
+<text x="40" y="922" font-size="12" text-anchor="start" font-weight="normal" fill="var(--muted)" >1. 紅色「3V3」標籤全部接在一起（Pico 腳 36 的 3V3(OUT)）；黑色「GND」標籤全部接在一起。請勿使用 VBUS / VSYS（5V）供電給模組，Pico GPIO 不耐 5V。</text>
+<text x="40" y="942" font-size="12" text-anchor="start" font-weight="normal" fill="var(--muted)" >2. RC522 的 SDA 腳是 SPI 片選（SS），不是 I2C。RC522 與 OLED 模組的排針順序依廠商而異，接線前請對照實物絲印；圖中排列為常見版本（假設）。</text>
+<text x="40" y="962" font-size="12" text-anchor="start" font-weight="normal" fill="var(--muted)" >3. 線條交叉處沒有圓點即不相連。LED 長腳（+，陽極）接 GPIO，短腳經 330 Ω 接 GND；兩顆 LED 各用一顆電阻。蜂鳴器觸發極性依實物確認（BUZZER_ACTIVE_HIGH）。</text>
+</svg>
