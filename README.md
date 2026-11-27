@@ -104,6 +104,8 @@ micropython tests/host/run_mp.py      # MicroPython unix port（不需 pytest）
 
 ## 硬體到貨後的驗證順序（P0）
 
+接線方式見 [docs/WIRING.md](docs/WIRING.md)（含示意圖與腳位對照表）。
+
 1. `mpremote run tests/hardware/i2c_scan.py`：確認 OLED 位址，必要時改 `OLED_I2C_ADDR`。
 2. 上傳 `firmware/` 後執行 `tests/hardware/oled_test.py`：檢查外框是否完整，必要時改 `OLED_COLUMN_OFFSET`。
 3. `tests/hardware/read_uid.py`：確認 RC522 版本、讀卡距離、UID 長度與「持續貼卡只觸發一次」；把 UID 填入 `SEED_PASSENGERS`。
