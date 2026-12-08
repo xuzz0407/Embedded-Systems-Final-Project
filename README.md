@@ -48,8 +48,8 @@ tests/
 | Q1 | 站點切換方式 | 實體按鈕（GP16）推進；網頁推站屬擴充，未實作 | `PIN_BUTTON` |
 | Q2 | 站點 | A→E 五站，單向 | `STOP_IDS` |
 | Q3 | 票價 | 一般票與學生票各自獨立費率表。站差 1 收首段價，之後每站加價。一般票 15 / +5（規格範例）；學生票 12 / +4 **僅為測試值** | `FARE_TABLE` |
-| Q4 | 餘額不足 | 不允許負餘額；上車不檢查最低餘額；下車餘額不足轉 PENDING | `MIN_BOARDING_BALANCE` |
-| Q5 | PENDING 解除 | 下次刷卡或儲值後自動補扣；未結清前不可上車；PENDING 不算車上人數 | `SETTLE_PENDING_ON_TOPUP` |
+| Q4 | 餘額不足 | 允許負餘額：餘額不是負數就能上車，下車照扣、可扣成負數；餘額為負時拒絕上車，需先儲值 | `ALLOW_NEGATIVE_BALANCE`、`MIN_BOARDING_BALANCE` |
+| Q5 | PENDING 解除 | 僅在 `ALLOW_NEGATIVE_BALANCE = False` 時使用：下車餘額不足轉 PENDING，下次刷卡或儲值後自動補扣；未結清前不可上車 | `SETTLE_PENDING_ON_TOPUP` |
 | Q6 | 終點站 | 停在終點；車上沒有 ON_BUS 乘客時，再按按鈕才開新一趟（回第一站、`run_id`+1） | — |
 | Q7 | 同站重複刷卡 | 維持上車狀態、不扣款，回傳 `ALREADY_BOARDED` | — |
 | Q8 | 交易保留 | 最多 300 筆；超過時移除最舊並累計筆數，在 Dashboard 顯示提示；最近 100 個 `request_id` 保留去重結果 | `MAX_TRANSACTIONS`、`MAX_REQUEST_IDS` |
