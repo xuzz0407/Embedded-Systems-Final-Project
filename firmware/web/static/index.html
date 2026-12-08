@@ -3,61 +3,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d6e5f">
 <title>公車票證 Dashboard</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header>
-  <h1>公車票證 Dashboard</h1>
-  <span id="conn" class="badge">連線中…</span>
+<header class="bar">
+  <div class="line-id"><span id="route" class="route-badge">—</span><span id="run-label">載入中</span></div>
+  <span id="conn" class="conn" role="status">連線中</span>
 </header>
 
 <main>
-  <section class="card" aria-labelledby="h-status">
-    <h2 id="h-status">站點狀態</h2>
-    <ol id="stops" class="stops"></ol>
-    <dl class="stats">
-      <div><dt>路線</dt><dd id="route">—</dd></div>
-      <div><dt>趟次</dt><dd id="run">—</dd></div>
-      <div><dt>車上人數</dt><dd id="onboard">—</dd></div>
-      <div><dt>待結算</dt><dd id="pending">—</dd></div>
-    </dl>
+  <section class="route" aria-labelledby="h-route">
+    <h1 id="h-route"><span id="now-label">目前停靠</span> <span id="now-stop" class="now-stop">—</span></h1>
+    <p id="route-sub" class="route-sub">　</p>
+    <div class="line-wrap">
+      <ol id="stops" class="line" aria-label="站點"></ol>
+    </div>
     <p id="dropped" class="warn" hidden></p>
   </section>
 
-  <section class="card wide" aria-labelledby="h-pax">
-    <h2 id="h-pax">乘客帳戶</h2>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>帳戶</th><th>卡號</th><th>票種</th><th class="num">餘額</th><th>狀態</th></tr></thead>
-        <tbody id="pax"></tbody>
-      </table>
-    </div>
+  <section class="event" aria-live="polite">
+    <p id="event" class="event-text">等待第一筆刷卡</p>
   </section>
 
-  <section class="card" aria-labelledby="h-topup">
-    <h2 id="h-topup">模擬儲值</h2>
-    <form id="topup">
-      <label>帳戶 <select id="tp-pid" required></select></label>
-      <label>金額（元） <input id="tp-amount" type="number" min="1" step="1" required></label>
-      <label>管理密碼 <input id="tp-token" type="password" autocomplete="off" required></label>
-      <button type="submit" id="tp-btn">儲值</button>
-    </form>
-    <p id="tp-msg" role="status"></p>
+  <section aria-labelledby="h-pax">
+    <h2 id="h-pax">乘客</h2>
+    <ul id="pax" class="cards"></ul>
   </section>
 
-  <section class="card wide" aria-labelledby="h-tx">
-    <h2 id="h-tx">最近交易</h2>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th class="num">序號</th><th>類型</th><th>帳戶</th><th>站</th><th class="num">金額</th><th class="num">餘額</th></tr></thead>
-        <tbody id="tx"></tbody>
-      </table>
-    </div>
-  </section>
+  <div class="split">
+    <section aria-labelledby="h-tx" class="tx-sec">
+      <h2 id="h-tx">交易紀錄</h2>
+      <ol id="tx" class="tx"></ol>
+    </section>
+
+    <section aria-labelledby="h-topup" class="panel">
+      <h2 id="h-topup">儲值</h2>
+      <form id="topup">
+        <label for="tp-pid">帳戶</label>
+        <select id="tp-pid" required></select>
+        <label for="tp-amount">金額（元）</label>
+        <input id="tp-amount" type="number" min="1" step="1" inputmode="numeric" required>
+        <div class="quick" role="group" aria-label="快速金額">
+          <button type="button" data-amt="50">50</button>
+          <button type="button" data-amt="100">100</button>
+          <button type="button" data-amt="200">200</button>
+        </div>
+        <label for="tp-token">管理密碼</label>
+        <input id="tp-token" type="password" autocomplete="off" required>
+        <button type="submit" id="tp-btn" class="primary">儲值</button>
+      </form>
+      <p id="tp-msg" role="status"></p>
+    </section>
+  </div>
 </main>
 
-<footer>教學原型：模擬帳戶與金額，非真實票證或金流。交易以序號排序，不顯示時間。</footer>
+<footer>教學原型：帳戶與金額皆為模擬，非真實票證或金流。</footer>
 <script src="/app.js"></script>
 </body>
 </html>
