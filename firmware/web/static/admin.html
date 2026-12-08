@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#24343a">
+<title>站務管理</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="admin">
+<header class="bar">
+  <div class="line-id"><span id="route" class="route-badge">—</span><span id="run-label">站務管理</span></div>
+  <div class="bar-right">
+    <span id="conn" class="conn" role="status">連線中</span>
+    <a href="/" class="bar-btn">乘客頁</a>
+    <button type="button" id="logout" class="bar-btn" hidden>登出</button>
+  </div>
+</header>
+
+<main>
+  <section id="login" class="login" aria-labelledby="h-login" hidden>
+    <h1 id="h-login">站務管理登入</h1>
+    <form id="login-form" class="panel">
+      <label for="token">管理密碼</label>
+      <input id="token" type="password" autocomplete="current-password" required>
+      <button type="submit" class="primary">登入</button>
+      <p id="login-msg" class="bad-text" role="status"></p>
+    </form>
+    <p class="hint">密碼設定在裝置的 secrets.py（ADMIN_TOKEN）。登入狀態只保留到關閉這個分頁。</p>
+  </section>
+
+  <div id="console" hidden>
+    <section class="route" aria-labelledby="h-route">
+      <h1 id="h-route"><span id="now-label">目前停靠</span> <span id="now-stop" class="now-stop">—</span></h1>
+      <p id="route-sub" class="route-sub">　</p>
+      <div class="line-wrap"><ol id="stops" class="line" aria-label="站點"></ol></div>
+      <p id="dropped" class="warn" hidden></p>
+    </section>
+
+    <section class="event" aria-live="polite">
+      <p id="event" class="event-text">等待第一筆刷卡</p>
+    </section>
+
+    <div class="split">
+      <section aria-labelledby="h-pax">
+        <h2 id="h-pax">乘客</h2>
+        <ul id="pax" class="cards"></ul>
+        <p class="hint">點一張卡，儲值欄就會選好這個帳戶。</p>
+      </section>
+
+      <section aria-labelledby="h-topup">
+        <h2 id="h-topup">儲值</h2>
+        <div class="panel">
+          <form id="topup">
+            <label for="tp-pid">帳戶</label>
+            <select id="tp-pid" required></select>
+            <label for="tp-amount">金額（元）</label>
+            <input id="tp-amount" type="number" min="1" step="1" inputmode="numeric" required>
+            <div class="quick" role="group" aria-label="快速金額">
+              <button type="button" data-amt="50">50</button>
+              <button type="button" data-amt="100">100</button>
+              <button type="button" data-amt="200">200</button>
+            </div>
+            <button type="submit" id="tp-btn" class="primary">儲值</button>
+          </form>
+          <p id="tp-msg" role="status"></p>
+        </div>
+      </section>
+    </div>
+
+    <section aria-labelledby="h-tx">
+      <h2 id="h-tx">交易紀錄</h2>
+      <ol id="tx" class="tx tx-scroll"></ol>
+    </section>
+  </div>
+</main>
+
+<footer>教學原型：帳戶與金額皆為模擬，非真實票證或金流。<a href="/">乘客頁</a></footer>
+<script src="/common.js"></script>
+<script src="/admin.js"></script>
+</body>
+</html>

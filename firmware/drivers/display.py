@@ -62,7 +62,9 @@ def result_lines(result):
     lines = [_TITLES.get(code, code)]
     if result.get("passenger_id"):
         t = result.get("passenger_type")
-        lines.append(result["passenger_id"] + (" " + t.upper()[:3] if t else ""))
+        # 乘客頁用卡號末 4 碼查詢，刷卡時顯示出來。
+        tail = result.get("uid_last4")
+        lines.append("CARD " + (tail or result["passenger_id"]))
     if result.get("stop"):
         lines.append("STOP: " + str(result["stop"]))
     if result.get("fare") is not None:

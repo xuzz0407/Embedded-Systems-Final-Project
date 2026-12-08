@@ -1,81 +1,224 @@
+/* 路線圖是主角：一條粗的路線色帶、站點圓點、公車停在目前站。其他區塊保持安靜。 */
 :root {
-  --bg: #f5f6f8;
-  --card: #ffffff;
-  --text: #1d2330;
-  --muted: #5d6677;
-  --line: #dde1e8;
-  --accent: #1f6feb;
-  --ok: #1a7f37;
-  --bad: #cf222e;
-  --warn-bg: #fff4d6;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #111418;
-    --card: #1a1f26;
-    --text: #e6e9ee;
-    --muted: #9aa3b2;
-    --line: #2c333d;
-    --accent: #4c8dff;
-    --ok: #3fb950;
-    --bad: #f85149;
-    --warn-bg: #3a2f12;
-  }
+  color-scheme: light;
+  --paper: #eef1f0;
+  --surface: #ffffff;
+  --ink: #18252b;
+  --muted: #5f6f75;
+  --rule: #d3dbd9;
+  --line: #0d6e5f;      /* 路線色 */
+  --line-soft: #cfe5e0;
+  --bus: #f2b705;       /* 公車黃 */
+  --plus: #1c7a3e;
+  --minus: #b8362a;
+  --focus: #1b5fd1;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
-  background: var(--bg);
-  color: var(--text);
-  line-height: 1.5;
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
 }
-header {
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* 頂列 */
+.bar {
   display: flex; align-items: center; justify-content: space-between;
-  padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--card);
+  padding: 10px 20px; background: var(--line); color: #fff;
 }
-h1 { font-size: 1.2rem; margin: 0; }
-h2 { font-size: 1rem; margin: 0 0 12px; }
-main {
-  display: grid; gap: 16px; padding: 16px;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  max-width: 1200px; margin: 0 auto;
+.line-id { display: flex; align-items: center; gap: 10px; font-size: .95rem; }
+.route-badge {
+  background: #fff; color: var(--line); font-weight: 800; font-size: 1.05rem;
+  padding: 1px 10px; border-radius: 4px; letter-spacing: .02em;
 }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; min-width: 0; }
-.wide { grid-column: 1 / -1; }
-.badge { font-size: .85rem; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
-.badge.ok { color: var(--ok); border-color: var(--ok); }
-.badge.bad { color: var(--bad); border-color: var(--bad); }
-.stops { display: flex; gap: 6px; list-style: none; padding: 0; margin: 0 0 12px; flex-wrap: wrap; }
-.stops li {
-  min-width: 40px; text-align: center; padding: 6px 10px; border-radius: 6px;
-  border: 1px solid var(--line); color: var(--muted);
+.conn { font-size: .85rem; display: flex; align-items: center; gap: 6px; }
+.conn::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .5; }
+.conn.ok::before { background: #8ef0b0; opacity: 1; }
+.conn.bad { color: #ffe08a; }
+.conn.bad::before { background: #ffb4a8; opacity: 1; }
+
+main { max-width: 1080px; margin: 0 auto; padding: 0 20px 24px; }
+h2 { font-size: 1.05rem; font-weight: 700; margin: 28px 0 12px; }
+
+/* 主角：路線圖 */
+.route { padding: 28px 0 8px; }
+.route h1 { margin: 0; font-size: 1.05rem; font-weight: 500; color: var(--muted); }
+.now-stop {
+  display: block; font-size: clamp(3rem, 12vw, 5.5rem); line-height: 1;
+  font-weight: 800; color: var(--ink); margin-top: 6px; letter-spacing: -.02em;
 }
-.stops li.current { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; }
-.stats dt { color: var(--muted); font-size: .8rem; }
-.stats dd { margin: 0; font-size: 1.3rem; font-variant-numeric: tabular-nums; }
-.warn { background: var(--warn-bg); padding: 8px 12px; border-radius: 6px; margin: 12px 0 0; }
-.table-wrap { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
-th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
-th { color: var(--muted); font-weight: 500; }
-.num { text-align: right; font-variant-numeric: tabular-nums; }
-.pos { color: var(--ok); }
-.neg { color: var(--bad); }
-.state-ON_BUS { color: var(--accent); }
-.state-PENDING { color: var(--bad); }
-form { display: grid; gap: 10px; }
-label { display: grid; gap: 4px; font-size: .9rem; color: var(--muted); }
-input, select, button {
-  font: inherit; padding: 8px 10px; border-radius: 6px;
-  border: 1px solid var(--line); background: var(--bg); color: var(--text);
+.route-sub { margin: 8px 0 0; color: var(--muted); }
+.line-wrap { overflow-x: auto; padding: 8px 4px 4px; }
+/* 路線圖：--n 站數、--i 目前站（由 common.js 設定） */
+.line-box { position: relative; min-width: 320px; margin-top: 18px; --n: 5; --i: 0; --drive: 1.6s; --ease: cubic-bezier(.5, 0, .3, 1); }
+.line { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(64px, 1fr); position: relative; }
+.track {   /* 色帶：從第一站中心到最後一站中心 */
+  position: absolute; top: 46px; height: 10px; border-radius: 5px; background: var(--line-soft);
+  left: calc(50% / var(--n)); right: calc(50% / var(--n));
 }
-button { background: var(--accent); border-color: var(--accent); color: #fff; cursor: pointer; }
-button:disabled { opacity: .6; cursor: default; }
-#tp-msg.ok { color: var(--ok); }
-#tp-msg.bad { color: var(--bad); }
-footer { color: var(--muted); font-size: .8rem; text-align: center; padding: 8px 16px 24px; }
-@media (max-width: 480px) {
-  .stats { grid-template-columns: repeat(2, 1fr); }
+.track .fill {
+  height: 100%; border-radius: inherit; background: var(--line);
+  width: calc(var(--i) / (var(--n) - 1) * 100%);
+  transition: width var(--drive) var(--ease);
 }
+.bus-move {
+  position: absolute; top: 0; z-index: 2; width: 40px; height: 28px;
+  left: calc((var(--i) + .5) / var(--n) * 100%); transform: translateX(-50%);
+  transition: left var(--drive) var(--ease);
+}
+.bus-move .bus { display: block; width: 40px; height: 28px; }
+.bus-move.driving .bus { animation: bump .2s ease-in-out 7 alternate; }   /* 開車時車身上下晃 */
+.bus-move.flash { animation: busin .6s ease-out; }
+@keyframes bump { to { transform: translateY(-2px); } }
+@keyframes busin { from { opacity: 0; transform: translate(-50%, -8px); } }
+.line-box.jump .fill, .line-box.jump .bus-move { transition: none; }
+.stop { position: relative; text-align: center; padding-top: 34px; }
+.stop .dot {
+  display: block; width: 34px; height: 34px; margin: 0 auto; border-radius: 50%;
+  background: var(--surface); border: 5px solid var(--line); position: relative; z-index: 1;
+}
+.stop.passed .dot { background: var(--line); }
+.stop.here .dot { background: var(--bus); border-color: var(--ink); }
+.stop.here .dot::after {   /* 目前停靠站：向外擴散的光圈 */
+  content: ""; position: absolute; inset: -5px; border-radius: 50%;
+  border: 3px solid var(--bus); animation: ping 2.2s ease-out infinite;
+}
+@keyframes ping { from { transform: scale(1); opacity: .9; } to { transform: scale(1.9); opacity: 0; } }
+.now-stop.flash { animation: arrive .5s var(--ease, ease-out) 1.1s backwards; }
+@keyframes arrive { from { opacity: 0; transform: translateY(12px); } }
+.stop .name { display: block; font-weight: 700; font-size: 1.15rem; margin-top: 6px; }
+.stop .riders { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 4px; min-height: 22px; }
+.rider { font-size: .75rem; background: var(--line-soft); color: var(--ink); border-radius: 10px; padding: 0 7px; }
+
+.warn { background: #fff1c7; color: #5b4300; padding: 8px 12px; border-radius: 6px; }
+
+/* 最新事件 */
+.event { margin-top: 16px; }
+.event-text {
+  margin: 0; padding: 14px 16px; background: var(--surface);
+  border-left: 6px solid var(--rule); border-radius: 0 8px 8px 0; font-size: 1.05rem;
+}
+.event-text.ok { border-left-color: var(--plus); }
+.event-text.bad { border-left-color: var(--minus); }
+.event-text.flash { animation: flash 1.2s ease-out; }
+@keyframes flash { from { background: var(--line-soft); } to { background: var(--surface); } }
+
+/* 乘客卡 */
+.cards {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+.cards li { display: flex; }
+.card {
+  background: var(--surface); border: 1px solid var(--rule); border-radius: 12px;
+  padding: 14px 16px; cursor: pointer; display: grid; gap: 2px; text-align: left; align-content: start;
+  font: inherit; color: inherit; width: 100%;
+}
+.card[aria-pressed="true"] { border-color: var(--line); box-shadow: inset 0 0 0 1px var(--line); }
+.card .top { display: flex; justify-content: space-between; align-items: baseline; }
+.card .pid { font-weight: 800; font-size: 1.1rem; }
+.card .kind { font-size: .8rem; color: var(--muted); }
+.card .uid { font-size: .8rem; color: var(--muted); }
+.card .bal { font-size: 2rem; font-weight: 800; line-height: 1.2; margin-top: 6px; }
+.card .bal small { font-size: .9rem; font-weight: 500; color: var(--muted); margin-left: 2px; }
+.card .bal.neg { color: var(--minus); }
+.card .state { font-size: .85rem; color: var(--muted); }
+.card .state.on { color: var(--line); font-weight: 700; }
+.card .state.owe { color: var(--minus); font-weight: 700; }
+.card.flash { animation: flash 1.2s ease-out; }
+
+/* 乘客 + 儲值並排；交易紀錄在下方 */
+.split { display: grid; gap: 24px; grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); align-items: start; }
+@media (max-width: 760px) { .split { grid-template-columns: 1fr; } .panel { order: -1; } }
+.tx { list-style: none; margin: 0; padding: 0; background: var(--surface); border-radius: 12px; border: 1px solid var(--rule); }
+.tx li {
+  display: grid; grid-template-columns: 3.2em 3.6em 1fr auto; gap: 8px; align-items: baseline;
+  padding: 9px 14px; border-bottom: 1px solid var(--rule);
+}
+.tx li:last-child { border-bottom: 0; }
+.tx .seq { color: var(--muted); font-size: .8rem; }
+.tx .type { font-weight: 700; font-size: .9rem; }
+.tx .type.BOARD, .tx .type.ALIGHT { color: var(--line); }
+.tx .who { font-size: .9rem; }
+.tx .who span { color: var(--muted); }
+.tx .amt { text-align: right; font-weight: 700; }
+.tx .amt small { display: block; font-weight: 400; font-size: .75rem; color: var(--muted); }
+.amt.plus { color: var(--plus); }
+.amt.minus { color: var(--minus); }
+.tx .empty { display: block; color: var(--muted); }
+.tx-scroll { max-height: 520px; overflow-y: auto; }
+body.admin .split .panel { padding-top: 10px; }
+body.admin .split .panel form > label:first-child { margin-top: 0; }
+
+.panel { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 4px 18px 18px; }
+form { display: grid; gap: 6px; }
+label { font-size: .85rem; color: var(--muted); margin-top: 8px; }
+input, select, button { font: inherit; color: var(--ink); }
+input, select {
+  padding: 9px 10px; border-radius: 8px; border: 1px solid var(--rule); background: var(--paper); width: 100%;
+}
+.quick { display: flex; gap: 6px; }
+.quick button {
+  flex: 1; padding: 6px 0; border-radius: 8px; border: 1px solid var(--rule);
+  background: transparent; cursor: pointer;
+}
+.primary {
+  margin-top: 14px; padding: 11px; border: 0; border-radius: 8px;
+  background: var(--line); color: #fff; font-weight: 700; cursor: pointer;
+}
+.primary:disabled { opacity: .55; cursor: default; }
+#tp-msg { margin: 12px 0 0; min-height: 1.5em; }
+#tp-msg.ok { color: var(--plus); }
+#tp-msg.bad { color: var(--minus); }
+
+footer { color: var(--muted); font-size: .8rem; text-align: center; padding: 8px 20px 28px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .flash, .bus-move .bus, .stop.here .dot::after { animation: none !important; }
+  .track .fill, .bus-move { transition: none !important; }
+}
+
+/* ---- 乘客頁 / 管理頁共用補充 ---- */
+.bar-right { display: flex; align-items: center; gap: 12px; }
+@media (max-width: 420px) { .bar { padding: 10px 14px; } .bar-right { gap: 8px; } .conn { font-size: .8rem; } }
+.bar-btn { text-decoration: none; white-space: nowrap; font: inherit; font-size: .85rem; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 6px; padding: 2px 10px; cursor: pointer; }
+body.admin .bar { background: #24343a; color: #fff; }
+body.admin .route-badge { background: #fff; color: #24343a; }
+footer a { color: inherit; margin-left: 10px; }
+h3 { font-size: .95rem; margin: 20px 0 8px; }
+.hint { color: var(--muted); font-size: .85rem; margin: 10px 0 0; }
+.bad-text { color: var(--minus); margin: 8px 0 0; min-height: 1.2em; }
+button.link { background: none; border: 0; padding: 0; margin-top: 10px; color: var(--line); text-decoration: underline; cursor: pointer; justify-self: start; font: inherit; font-size: .9rem; }
+
+.lookup { padding-top: 10px; }
+.lookup .row { display: flex; gap: 8px; }
+.lookup .row input { flex: 1; min-width: 0; text-transform: uppercase; letter-spacing: .05em; }
+.lookup .row .primary { margin-top: 0; padding: 9px 18px; }
+
+.mycard {
+  display: grid; gap: 2px; background: var(--surface); border: 1px solid var(--rule);
+  border-top: 8px solid var(--line); border-radius: 12px; padding: 16px 18px;
+}
+.mycard .top { display: flex; justify-content: space-between; align-items: baseline; }
+.mycard .pid { font-weight: 800; font-size: 1.1rem; }
+.mycard .kind, .mycard .uid { font-size: .85rem; color: var(--muted); }
+.mycard .bal { font-size: 3rem; font-weight: 800; line-height: 1.1; margin-top: 8px; }
+.mycard .bal small { font-size: 1rem; font-weight: 500; color: var(--muted); margin-left: 4px; }
+.mycard .bal.neg { color: var(--minus); }
+.mycard .state { color: var(--muted); }
+.mycard .state.on { color: var(--line); font-weight: 700; }
+.mycard .state.owe { color: var(--minus); font-weight: 700; }
+
+.fares { width: 100%; border-collapse: collapse; margin-top: 10px; }
+.fares th, .fares td { padding: 8px 6px; border-bottom: 1px solid var(--rule); text-align: left; }
+.fares th { color: var(--muted); font-weight: 500; font-size: .85rem; }
+.fares .num { text-align: right; font-weight: 700; }
+.fares th:not(:first-child) { text-align: right; }
+
+.login { max-width: 380px; margin: 48px auto 0; }
+.login h1 { font-size: 1.4rem; margin: 0 0 16px; }
+.login .panel { padding: 8px 18px 18px; }
