@@ -348,14 +348,16 @@ class TicketingService:
     def passengers(self):
         return [self._passenger_view(pid) for pid in sorted(self.state["passengers"].keys())]
 
-    def card(self, card_id, last4, limit=10):
-        """乘客自助查詢：卡片編號（例如 P001）加卡號末 4 碼都正確才回傳；
-        兩者刷卡時 OLED 都會顯示。任一不符一律回傳 None，不透露是哪一項錯。"""
-        pid = (card_id or "").strip().upper()
+    def card(self, last4, limit=10):
+        """乘客自助查詢：只用卡號末 4 碼（刷卡時 OLED 會顯示）。
+        找不到、或有兩張以上的卡末 4 碼相同而無法分辨時，回傳 None。"""
         tail = (last4 or "").strip().upper()
-        p = self.state["passengers"].get(pid)
-        if p is None or len(tail) != 4 or p["uid"][-4:] != tail:
+        if len(tail) != 4:
             return None
+        hits = [k for k, v in self.state["passengers"].items() if v["uid"][-4:] == tail]
+        if len(hits) != 1:
+            return None
+        pid = hits[0]
         mine = []
         if limit > 0:
             for t in reversed(self.state["transactions"]):
