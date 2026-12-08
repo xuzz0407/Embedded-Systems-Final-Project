@@ -176,8 +176,9 @@ footer { color: var(--muted); font-size: .8rem; text-align: center; padding: 8px
 @media (prefers-reduced-motion: reduce) { .flash { animation: none !important; } }
 
 /* ---- 乘客頁 / 管理頁共用補充 ---- */
-.bar-right { display: flex; align-items: center; gap: 14px; }
-.bar-btn { font: inherit; font-size: .85rem; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 6px; padding: 2px 10px; cursor: pointer; }
+.bar-right { display: flex; align-items: center; gap: 12px; }
+@media (max-width: 420px) { .bar { padding: 10px 14px; } .bar-right { gap: 8px; } .conn { font-size: .8rem; } }
+.bar-btn { text-decoration: none; white-space: nowrap; font: inherit; font-size: .85rem; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 6px; padding: 2px 10px; cursor: pointer; }
 body.admin .bar { background: #24343a; color: #fff; }
 body.admin .route-badge { background: #fff; color: #24343a; }
 @media (prefers-color-scheme: dark) { body.admin .bar { background: #33474e; color: #fff; } body.admin .route-badge { background: #fff; } }
