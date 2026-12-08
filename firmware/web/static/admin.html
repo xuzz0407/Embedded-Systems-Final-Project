@@ -41,34 +41,37 @@
       <p id="event" class="event-text">等待第一筆刷卡</p>
     </section>
 
-    <section aria-labelledby="h-pax">
-      <h2 id="h-pax">乘客</h2>
-      <ul id="pax" class="cards"></ul>
-    </section>
-
     <div class="split">
-      <section aria-labelledby="h-tx">
-        <h2 id="h-tx">交易紀錄</h2>
-        <ol id="tx" class="tx"></ol>
+      <section aria-labelledby="h-pax">
+        <h2 id="h-pax">乘客</h2>
+        <ul id="pax" class="cards"></ul>
+        <p class="hint">點一張卡，儲值欄就會選好這個帳戶。</p>
       </section>
 
-      <section aria-labelledby="h-topup" class="panel">
+      <section aria-labelledby="h-topup">
         <h2 id="h-topup">儲值</h2>
-        <form id="topup">
-          <label for="tp-pid">帳戶</label>
-          <select id="tp-pid" required></select>
-          <label for="tp-amount">金額（元）</label>
-          <input id="tp-amount" type="number" min="1" step="1" inputmode="numeric" required>
-          <div class="quick" role="group" aria-label="快速金額">
-            <button type="button" data-amt="50">50</button>
-            <button type="button" data-amt="100">100</button>
-            <button type="button" data-amt="200">200</button>
-          </div>
-          <button type="submit" id="tp-btn" class="primary">儲值</button>
-        </form>
-        <p id="tp-msg" role="status"></p>
+        <div class="panel">
+          <form id="topup">
+            <label for="tp-pid">帳戶</label>
+            <select id="tp-pid" required></select>
+            <label for="tp-amount">金額（元）</label>
+            <input id="tp-amount" type="number" min="1" step="1" inputmode="numeric" required>
+            <div class="quick" role="group" aria-label="快速金額">
+              <button type="button" data-amt="50">50</button>
+              <button type="button" data-amt="100">100</button>
+              <button type="button" data-amt="200">200</button>
+            </div>
+            <button type="submit" id="tp-btn" class="primary">儲值</button>
+          </form>
+          <p id="tp-msg" role="status"></p>
+        </div>
       </section>
     </div>
+
+    <section aria-labelledby="h-tx">
+      <h2 id="h-tx">交易紀錄</h2>
+      <ol id="tx" class="tx tx-scroll"></ol>
+    </section>
   </div>
 </main>
 
