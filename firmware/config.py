@@ -125,7 +125,7 @@ WIFI_RETRY_MS = 10_000      # 連線失敗後多久重試；連線過程不阻�
 HTTP_PORT = 80
 HTTP_MAX_REQUEST_BYTES = 2048   # [暫定] 單一請求大小上限
 HTTP_READ_TIMEOUT_MS = 3000     # [暫定] 讀取逾時
-HTTP_MAX_CONNECTIONS = 3        # [暫定] 同時連線上限
+HTTP_MAX_CONNECTIONS = 6        # Dashboard 每 3 秒並行 3 個請求；6 可容納兩個瀏覽器同時開（2026-12-08 實機調整）
 API_TRANSACTIONS_DEFAULT = 20
 API_TRANSACTIONS_MAX = 50
 # [暫定] Web 管理操作（儲值）的存取限制：封閉內網 + 共用管理密碼（secrets.ADMIN_TOKEN），
