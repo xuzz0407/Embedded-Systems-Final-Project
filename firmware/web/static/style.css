@@ -28,6 +28,7 @@
   }
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
   font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
@@ -173,3 +174,44 @@ input, select {
 footer { color: var(--muted); font-size: .8rem; text-align: center; padding: 8px 20px 28px; }
 
 @media (prefers-reduced-motion: reduce) { .flash { animation: none !important; } }
+
+/* ---- 乘客頁 / 管理頁共用補充 ---- */
+.bar-right { display: flex; align-items: center; gap: 14px; }
+.bar-btn { font: inherit; font-size: .85rem; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 6px; padding: 2px 10px; cursor: pointer; }
+body.admin .bar { background: #24343a; color: #fff; }
+body.admin .route-badge { background: #fff; color: #24343a; }
+@media (prefers-color-scheme: dark) { body.admin .bar { background: #33474e; color: #fff; } body.admin .route-badge { background: #fff; } }
+footer a { color: inherit; margin-left: 10px; }
+h3 { font-size: .95rem; margin: 20px 0 8px; }
+.hint { color: var(--muted); font-size: .85rem; margin: 10px 0 0; }
+.bad-text { color: var(--minus); margin: 8px 0 0; min-height: 1.2em; }
+button.link { background: none; border: 0; padding: 0; margin-top: 10px; color: var(--line); text-decoration: underline; cursor: pointer; justify-self: start; font: inherit; font-size: .9rem; }
+
+.lookup { padding-top: 10px; }
+.lookup .row { display: flex; gap: 8px; }
+.lookup .row input { flex: 1; text-transform: uppercase; letter-spacing: .05em; }
+.lookup .row .primary { margin-top: 0; padding: 9px 18px; }
+
+.mycard {
+  display: grid; gap: 2px; background: var(--surface); border: 1px solid var(--rule);
+  border-top: 8px solid var(--line); border-radius: 12px; padding: 16px 18px;
+}
+.mycard .top { display: flex; justify-content: space-between; align-items: baseline; }
+.mycard .pid { font-weight: 800; font-size: 1.1rem; }
+.mycard .kind, .mycard .uid { font-size: .85rem; color: var(--muted); }
+.mycard .bal { font-size: 3rem; font-weight: 800; line-height: 1.1; margin-top: 8px; }
+.mycard .bal small { font-size: 1rem; font-weight: 500; color: var(--muted); margin-left: 4px; }
+.mycard .bal.neg { color: var(--minus); }
+.mycard .state { color: var(--muted); }
+.mycard .state.on { color: var(--line); font-weight: 700; }
+.mycard .state.owe { color: var(--minus); font-weight: 700; }
+
+.fares { width: 100%; border-collapse: collapse; margin-top: 10px; }
+.fares th, .fares td { padding: 8px 6px; border-bottom: 1px solid var(--rule); text-align: left; }
+.fares th { color: var(--muted); font-weight: 500; font-size: .85rem; }
+.fares .num { text-align: right; font-weight: 700; }
+.fares th:not(:first-child) { text-align: right; }
+
+.login { max-width: 380px; margin: 48px auto 0; }
+.login h1 { font-size: 1.4rem; margin: 0 0 16px; }
+.login .panel { padding: 8px 18px 18px; }

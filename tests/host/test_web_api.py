@@ -24,20 +24,51 @@ def test_status():
     assert data["current_stop"] == "A" and data["on_board_count"] == 0
 
 
+ADMIN = {"x-admin-token": TOKEN}
+
+
 def test_passengers():
-    _, data = call(make_api(), "GET", "/api/passengers")
+    _, data = call(make_api(), "GET", "/api/passengers", headers=ADMIN)
     assert [p["id"] for p in data["passengers"]] == ["P001", "P002", "P003"]
+
+
+def test_admin_endpoints_require_token():
+    api = make_api()
+    for path in ("/api/passengers", "/api/transactions"):
+        assert call(api, "GET", path)[0].status == 401
+        assert call(api, "GET", path, headers={"x-admin-token": "wrong"})[0].status == 401
+    assert call(make_api(token=""), "GET", "/api/passengers", headers={"x-admin-token": ""})[0].status == 403
+
+
+def test_card_lookup_public():
+    api = make_api()
+    api.service.tap(UID1)
+    api.service.topup("P002", 5, "other")
+    resp, data = call(api, "GET", "/api/card?uid=" + UID1.lower())
+    assert resp.status == 200
+    assert data["passenger"]["id"] == "P001" and data["passenger"]["state"] == "ON_BUS"
+    assert "uid" not in data["passenger"]
+    assert [t["passenger_id"] for t in data["transactions"]] == ["P001"]  # 只看得到自己的交易
+    assert call(api, "GET", "/api/card?uid=DEADBEEF")[0].status == 404
+    assert call(api, "GET", "/api/card?uid=zz")[0].status == 404
+    assert call(api, "GET", "/api/card")[0].status == 404
+
+
+def test_fares_public():
+    resp, data = call(make_api(), "GET", "/api/fares")
+    assert resp.status == 200 and data["stops"] == ["A", "B", "C", "D", "E"]
+    assert data["fare_table"]["regular"]["first_segment"] == 15
 
 
 def test_transactions_limit():
     api = make_api()
     for i in range(5):
         api.service.topup("P001", 1, "r%d" % i)
-    _, data = call(api, "GET", "/api/transactions?limit=2")
+    _, data = call(api, "GET", "/api/transactions?limit=2", headers=ADMIN)
     assert len(data["transactions"]) == 2
-    _, data = call(api, "GET", "/api/transactions?limit=999")
+    _, data = call(api, "GET", "/api/transactions?limit=999", headers=ADMIN)
     assert len(data["transactions"]) == 5
-    resp, _ = call(api, "GET", "/api/transactions?limit=-1")
+    resp, _ = call(api, "GET", "/api/transactions?limit=-1", headers=ADMIN)
     assert resp.status == 400
 
 
@@ -102,6 +133,7 @@ def test_static_files_whitelisted():
     api = make_api()
     resp = api.handle("GET", "/", {}, b"")
     assert resp.file_path == "/web/static/index.html"
+    assert api.handle("GET", "/admin", {}, b"").file_path == "/web/static/admin.html"
     assert api.handle("GET", "/../secrets.py", {}, b"").status == 404
 
 

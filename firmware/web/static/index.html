@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0d6e5f">
-<title>公車票證 Dashboard</title>
+<title>公車動態與票卡查詢</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -17,49 +17,50 @@
   <section class="route" aria-labelledby="h-route">
     <h1 id="h-route"><span id="now-label">目前停靠</span> <span id="now-stop" class="now-stop">—</span></h1>
     <p id="route-sub" class="route-sub">　</p>
-    <div class="line-wrap">
-      <ol id="stops" class="line" aria-label="站點"></ol>
-    </div>
-    <p id="dropped" class="warn" hidden></p>
-  </section>
-
-  <section class="event" aria-live="polite">
-    <p id="event" class="event-text">等待第一筆刷卡</p>
-  </section>
-
-  <section aria-labelledby="h-pax">
-    <h2 id="h-pax">乘客</h2>
-    <ul id="pax" class="cards"></ul>
+    <div class="line-wrap"><ol id="stops" class="line" aria-label="站點"></ol></div>
   </section>
 
   <div class="split">
-    <section aria-labelledby="h-tx" class="tx-sec">
-      <h2 id="h-tx">交易紀錄</h2>
-      <ol id="tx" class="tx"></ol>
+    <section aria-labelledby="h-card">
+      <h2 id="h-card">我的票卡</h2>
+      <form id="lookup" class="panel lookup">
+        <label for="uid">卡號</label>
+        <div class="row">
+          <input id="uid" autocomplete="off" autocapitalize="characters" spellcheck="false"
+                 placeholder="例如 0040C156" pattern="[0-9A-Fa-f: ]{8,29}" required>
+          <button type="submit" class="primary">查詢</button>
+        </div>
+        <p class="hint">卡號是讀卡機讀到的 8 或 14 位英數字，只會存在這支手機上。</p>
+        <p id="lookup-msg" class="bad-text" role="status"></p>
+      </form>
+      <div id="mycard" hidden>
+        <div class="mycard">
+          <div class="top"><span id="my-id" class="pid"></span><span id="my-kind" class="kind"></span></div>
+          <span id="my-uid" class="uid"></span>
+          <span id="my-bal" class="bal"></span>
+          <span id="my-state" class="state"></span>
+          <button type="button" id="forget" class="link">換一張卡</button>
+        </div>
+        <h3>最近紀錄</h3>
+        <ol id="my-tx" class="tx"></ol>
+      </div>
     </section>
 
-    <section aria-labelledby="h-topup" class="panel">
-      <h2 id="h-topup">儲值</h2>
-      <form id="topup">
-        <label for="tp-pid">帳戶</label>
-        <select id="tp-pid" required></select>
-        <label for="tp-amount">金額（元）</label>
-        <input id="tp-amount" type="number" min="1" step="1" inputmode="numeric" required>
-        <div class="quick" role="group" aria-label="快速金額">
-          <button type="button" data-amt="50">50</button>
-          <button type="button" data-amt="100">100</button>
-          <button type="button" data-amt="200">200</button>
-        </div>
-        <label for="tp-token">管理密碼</label>
-        <input id="tp-token" type="password" autocomplete="off" required>
-        <button type="submit" id="tp-btn" class="primary">儲值</button>
-      </form>
-      <p id="tp-msg" role="status"></p>
+    <section aria-labelledby="h-fare">
+      <h2 id="h-fare">票價</h2>
+      <div class="panel">
+        <table class="fares">
+          <thead><tr><th scope="col">搭乘站數</th><th scope="col">一般票</th><th scope="col">學生票</th></tr></thead>
+          <tbody id="fares"></tbody>
+        </table>
+        <p class="hint">上車、下車各刷一次卡，下車時依搭乘站數扣款。餘額不足仍可下車，餘額會變成負數，下次上車前需先儲值。</p>
+      </div>
     </section>
   </div>
 </main>
 
-<footer>教學原型：帳戶與金額皆為模擬，非真實票證或金流。</footer>
-<script src="/app.js"></script>
+<footer>教學原型：帳戶與金額皆為模擬，非真實票證或金流。<a href="/admin">站務管理</a></footer>
+<script src="/common.js"></script>
+<script src="/rider.js"></script>
 </body>
 </html>
