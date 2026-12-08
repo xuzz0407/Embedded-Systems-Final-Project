@@ -1,15 +1,11 @@
-// Dashboard 前端：每 3 秒輪詢狀態，提供模擬儲值。
-// 不依賴任何外部套件或 CDN（Pico 熱點環境可能沒有網路）。
+// 管理頁：全部乘客、全部交易、儲值。所有管理 API 都需要 X-Admin-Token。
 "use strict";
 
-const POLL_MS = 3000;
 const TX_LIMIT = 20;
-
-const TYPE_LABEL = { regular: "一般", student: "學生" };
-const TX_LABEL = { BOARD: "上車", ALIGHT: "下車", FARE: "扣款", TOPUP: "儲值" };
+const TOKEN_KEY = "bus-admin-token";
 const ERROR_LABEL = {
   UNAUTHORIZED: "管理密碼錯誤",
-  ADMIN_TOKEN_NOT_SET: "裝置未設定管理密碼，儲值功能停用",
+  ADMIN_TOKEN_NOT_SET: "裝置未設定管理密碼（secrets.py 的 ADMIN_TOKEN），管理功能停用",
   INVALID_AMOUNT: "金額必須是正整數且不超過上限",
   UNKNOWN_PASSENGER: "找不到這個帳戶",
   BALANCE_LIMIT: "超過帳戶餘額上限",
@@ -17,83 +13,52 @@ const ERROR_LABEL = {
   INVALID_JSON: "請求格式錯誤",
   SAVE_FAILED: "裝置儲存失敗，餘額未變更",
 };
-const BUS_SVG =
-  '<svg class="bus" viewBox="0 0 40 28" aria-hidden="true">' +
-  '<rect x="1" y="1" width="38" height="21" rx="4" fill="var(--bus)" stroke="var(--ink)" stroke-width="2"/>' +
-  '<rect x="5" y="5" width="8" height="7" rx="1" fill="var(--ink)" opacity=".75"/>' +
-  '<rect x="16" y="5" width="8" height="7" rx="1" fill="var(--ink)" opacity=".75"/>' +
-  '<rect x="27" y="5" width="8" height="7" rx="1" fill="var(--ink)" opacity=".75"/>' +
-  '<circle cx="10" cy="23" r="4" fill="var(--ink)"/><circle cx="30" cy="23" r="4" fill="var(--ink)"/></svg>';
 
-const $ = (id) => document.getElementById(id);
+let token = sessionStorage.getItem(TOKEN_KEY);
 let lastSeq = null;
 let selectedPid = null;
+let timer = null;
 
-function el(tag, text, cls) {
-  const e = document.createElement(tag);
-  if (text !== undefined && text !== null) e.textContent = String(text);
-  if (cls) e.className = cls;
-  return e;
+const authHeaders = () => ({ "X-Admin-Token": token });
+
+// --- 登入 --------------------------------------------------------------
+function showLogin(msg) {
+  token = null;
+  sessionStorage.removeItem(TOKEN_KEY);
+  if (timer) { clearInterval(timer); timer = null; }
+  $("console").hidden = true;
+  $("logout").hidden = true;
+  $("login").hidden = false;
+  $("login-msg").textContent = msg || "";
+  $("token").value = "";
+  $("token").focus();
 }
 
-function money(n) {
-  return n < 0 ? "−" + -n : String(n);
+async function startConsole() {
+  $("login").hidden = true;
+  $("console").hidden = false;
+  $("logout").hidden = false;
+  lastSeq = null;
+  await refresh();
+  if (token && !timer) timer = setInterval(refresh, POLL_MS);
 }
 
-async function getJson(path) {
-  const r = await fetch(path, { cache: "no-store" });
-  if (!r.ok) throw new Error("HTTP " + r.status);
-  return r.json();
-}
-
-function setConn(ok) {
-  const c = $("conn");
-  c.textContent = ok ? "已連線" : "連線中斷，重試中";
-  c.className = "conn " + (ok ? "ok" : "bad");
-}
-
-function flash(node) {
-  node.classList.remove("flash");
-  void node.offsetWidth; // 重新觸發動畫
-  node.classList.add("flash");
-}
-
-// --- 路線圖 ------------------------------------------------------------
-function renderRoute(s, pax) {
-  $("route").textContent = s.route_id;
-  $("run-label").textContent = "第 " + s.run_id + " 趟";
-  $("now-stop").textContent = s.current_stop;
-  $("now-label").textContent = s.is_terminal ? "已到終點站" : "目前停靠";
-
-  const onBus = pax.filter((p) => p.state === "ON_BUS");
-  let sub = "車上 " + onBus.length + " 人";
-  if (s.pending_count > 0) sub += "，" + s.pending_count + " 人待結算";
-  if (s.is_terminal) {
-    sub += onBus.length ? "。乘客都下車後，按按鈕開始新的一趟" : "。按按鈕開始新的一趟";
-  } else {
-    sub += "。按按鈕前往下一站";
+$("login-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  token = $("token").value;
+  try {
+    await getJson("/api/passengers", authHeaders());
+  } catch (e) {
+    showLogin(e.code ? (ERROR_LABEL[e.code] || e.code) : "連不到裝置，請確認和 Pico 在同一個網路。");
+    return;
   }
-  $("route-sub").textContent = sub;
+  sessionStorage.setItem(TOKEN_KEY, token);
+  startConsole();
+});
 
-  $("stops").replaceChildren(...s.stops.map((name, i) => {
-    const li = el("li", null, "stop" + (i < s.current_stop_index ? " passed" : "") +
-      (i === s.current_stop_index ? " here" : ""));
-    li.innerHTML = BUS_SVG;
-    li.append(el("span", null, "dot"), el("span", name, "name"));
-    const riders = el("span", null, "riders");
-    onBus.filter((p) => p.boarding_stop === name)
-      .forEach((p) => riders.append(el("span", p.id, "rider")));
-    li.append(riders);
-    if (i === s.current_stop_index) li.setAttribute("aria-current", "location");
-    return li;
-  }));
+$("logout").addEventListener("click", () => showLogin(""));
 
-  const d = $("dropped");
-  d.hidden = !(s.transactions_dropped > 0);
-  if (!d.hidden) d.textContent = "交易紀錄已達保存上限，最舊的 " + s.transactions_dropped + " 筆已移除。";
-}
-
-// --- 最新事件 ----------------------------------------------------------
+// --- 畫面 --------------------------------------------------------------
 function describe(txs) {
   const t = txs[0];
   if (!t) return null;
@@ -110,7 +75,6 @@ function describe(txs) {
   return { text: who + " " + t.type, ok: true };
 }
 
-// --- 乘客卡 ------------------------------------------------------------
 function renderPassengers(list, changedPid) {
   $("pax").replaceChildren(...list.map((p) => {
     const li = el("li");
@@ -122,11 +86,8 @@ function renderPassengers(list, changedPid) {
     top.append(el("span", p.id, "pid"), el("span", (TYPE_LABEL[p.type] || p.type) + "票", "kind"));
     const bal = el("span", money(p.balance), "bal" + (p.balance < 0 ? " neg" : ""));
     bal.append(el("small", "元"));
-    let st = "未搭車", cls = "state";
-    if (p.state === "ON_BUS") { st = "車上，" + p.boarding_stop + " 站上車"; cls += " on"; }
-    if (p.state === "PENDING") { st = "待結算，欠 " + p.pending_fare + " 元"; cls += " owe"; }
-    else if (p.balance < 0) { st += "，需儲值才能上車"; cls += " owe"; }
-    b.append(top, el("span", "卡號 " + p.uid_masked, "uid"), bal, el("span", st, cls));
+    const st = stateText(p);
+    b.append(top, el("span", "卡號 " + p.uid_masked, "uid"), bal, el("span", st.text, "state " + st.cls));
     b.addEventListener("click", () => selectPassenger(p.id));
     if (p.id === changedPid) flash(b);
     li.append(b);
@@ -151,39 +112,36 @@ function selectPassenger(pid) {
   $("tp-amount").focus();
 }
 
-// --- 交易紀錄 ----------------------------------------------------------
-function renderTransactions(list) {
-  if (!list.length) {
-    $("tx").replaceChildren(el("li", "還沒有交易。刷卡上車後會出現在這裡。", "empty"));
-    return;
-  }
-  $("tx").replaceChildren(...list.map((t) => {
-    const li = el("li");
-    const who = el("span", t.passenger_id, "who");
-    if (t.stop_id) who.append(el("span", "　" + t.stop_id + " 站"));
-    const amt = el("span", t.amount ? (t.amount > 0 ? "+" + t.amount : money(t.amount)) : "—",
-      "amt" + (t.amount > 0 ? " plus" : t.amount < 0 ? " minus" : ""));
-    amt.append(el("small", "餘額 " + money(t.balance_after)));
-    li.append(el("span", "#" + t.sequence, "seq"), el("span", TX_LABEL[t.type] || t.type, "type " + t.type), who, amt);
-    return li;
-  }));
-}
-
 async function refresh() {
+  if (!token) return;
   try {
+    const h = authHeaders();
     const [s, p, t] = await Promise.all([
       getJson("/api/status"),
-      getJson("/api/passengers"),
-      getJson("/api/transactions?limit=" + TX_LIMIT),
+      getJson("/api/passengers", h),
+      getJson("/api/transactions?limit=" + TX_LIMIT, h),
     ]);
-    const txs = t.transactions;
+    const pax = p.passengers, txs = t.transactions;
     const isNew = lastSeq !== null && s.last_sequence > lastSeq;
-    renderRoute(s, p.passengers);
-    renderPassengers(p.passengers, isNew && txs[0] ? txs[0].passenger_id : null);
-    renderTransactions(txs);
+
+    const riders = {};
+    pax.filter((x) => x.state === "ON_BUS").forEach((x) => (riders[x.boarding_stop] = riders[x.boarding_stop] || []).push(x.id));
+    const onBus = pax.filter((x) => x.state === "ON_BUS").length;
+    let sub = "車上 " + onBus + " 人";
+    if (s.pending_count > 0) sub += "，" + s.pending_count + " 人待結算";
+    if (s.is_terminal) sub += onBus ? "。乘客都下車後，按按鈕開始新的一趟" : "。按按鈕開始新的一趟";
+    else sub += "。按按鈕前往下一站";
+    renderRoute(s, sub, riders);
+
+    const d = $("dropped");
+    d.hidden = !(s.transactions_dropped > 0);
+    if (!d.hidden) d.textContent = "交易紀錄已達保存上限，最舊的 " + s.transactions_dropped + " 筆已移除。";
+
+    renderPassengers(pax, isNew && txs[0] ? txs[0].passenger_id : null);
+    renderTxList($("tx"), txs, "還沒有交易。刷卡上車後會出現在這裡。", true);
     const ev = describe(txs);
-    const evEl = $("event");
     if (ev) {
+      const evEl = $("event");
       evEl.textContent = ev.text;
       evEl.className = "event-text " + (ev.ok ? "ok" : "bad");
       if (isNew) flash(evEl);
@@ -191,6 +149,7 @@ async function refresh() {
     lastSeq = s.last_sequence;
     setConn(true);
   } catch (e) {
+    if (e.status === 401 || e.status === 403) { showLogin(ERROR_LABEL[e.code] || "請重新登入"); return; }
     setConn(false);
   }
 }
@@ -219,7 +178,6 @@ $("topup").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const pid = $("tp-pid").value;
   const amount = Number($("tp-amount").value);
-  const token = $("tp-token").value;
   if (!Number.isInteger(amount) || amount <= 0) {
     showMsg("金額必須是正整數", false);
     return;
@@ -233,11 +191,12 @@ $("topup").addEventListener("submit", async (ev) => {
   try {
     const r = await fetch("/api/topup", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Admin-Token": token },
+      headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
       body: JSON.stringify({ passenger_id: pid, amount, request_id: pendingRequest.id }),
     });
     const data = await r.json();
     pendingRequest = null; // 伺服器已明確回應（成功或拒絕）
+    if (r.status === 401) { showLogin(ERROR_LABEL.UNAUTHORIZED); return; }
     if (data.ok) {
       let msg = pid + " 已儲值 " + amount + " 元，餘額 " + money(data.balance) + " 元";
       if (data.settled_transaction_id) msg += "，並補扣了待結算車資";
@@ -256,5 +215,4 @@ $("topup").addEventListener("submit", async (ev) => {
   }
 });
 
-refresh();
-setInterval(refresh, POLL_MS);
+if (token) startConsole(); else showLogin("");
