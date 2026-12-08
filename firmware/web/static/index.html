@@ -27,13 +27,13 @@
     <section aria-labelledby="h-card">
       <h2 id="h-card">我的票卡</h2>
       <form id="lookup" class="panel lookup">
-        <label for="uid">卡號</label>
+        <label for="uid">卡片編號</label>
         <div class="row">
           <input id="uid" autocomplete="off" autocapitalize="characters" spellcheck="false"
-                 placeholder="例如 0040C156" pattern="[0-9A-Fa-f: ]{8,29}" required>
+                 placeholder="例如 P001" maxlength="29" required>
           <button type="submit" class="primary">查詢</button>
         </div>
-        <p class="hint">卡號是讀卡機讀到的 8 或 14 位英數字，只會存在這支手機上。</p>
+        <p class="hint">刷卡時，車上螢幕會顯示你的卡片編號（例如 P001）。查過一次後，這支手機會記住。</p>
         <p id="lookup-msg" class="bad-text" role="status"></p>
       </form>
       <div id="mycard" hidden>

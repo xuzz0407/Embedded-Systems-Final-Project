@@ -49,6 +49,9 @@ def test_card_lookup_public():
     assert data["passenger"]["id"] == "P001" and data["passenger"]["state"] == "ON_BUS"
     assert "uid" not in data["passenger"]
     assert [t["passenger_id"] for t in data["transactions"]] == ["P001"]  # 只看得到自己的交易
+    resp, data = call(api, "GET", "/api/card?id=p001")   # 卡片編號（OLED 顯示）也可查，不分大小寫
+    assert resp.status == 200 and data["passenger"]["id"] == "P001"
+    assert call(api, "GET", "/api/card?id=P999")[0].status == 404
     assert call(api, "GET", "/api/card?uid=DEADBEEF")[0].status == 404
     assert call(api, "GET", "/api/card?uid=zz")[0].status == 404
     assert call(api, "GET", "/api/card")[0].status == 404

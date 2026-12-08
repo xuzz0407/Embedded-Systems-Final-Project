@@ -62,7 +62,7 @@ def result_lines(result):
     lines = [_TITLES.get(code, code)]
     if result.get("passenger_id"):
         t = result.get("passenger_type")
-        lines.append(result["passenger_id"] + (" " + t.upper()[:3] if t else ""))
+        lines.append("CARD " + result["passenger_id"] + (" " + t.upper()[:3] if t else ""))
     if result.get("stop"):
         lines.append("STOP: " + str(result["stop"]))
     if result.get("fare") is not None:
