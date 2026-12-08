@@ -98,7 +98,7 @@ class Api:
         if path == "/api/card":
             if method != "GET":
                 return _error(405, "METHOD_NOT_ALLOWED")
-            info = self.service.card(query.get("id", ""), query.get("last4", ""), CARD_TX_LIMIT)
+            info = self.service.card(query.get("last4", ""), CARD_TX_LIMIT)
             if info is None:
                 return _error(404, "UNKNOWN_CARD")
             return _json(200, info)

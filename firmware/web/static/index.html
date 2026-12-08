@@ -27,20 +27,13 @@
     <section aria-labelledby="h-card">
       <h2 id="h-card">我的票卡</h2>
       <form id="lookup" class="panel lookup">
+        <label for="last4">卡號末 4 碼</label>
         <div class="row">
-          <div class="field">
-            <label for="uid">卡片編號</label>
-            <input id="uid" autocomplete="off" autocapitalize="characters" spellcheck="false"
-                   placeholder="例如 P001" maxlength="8" required>
-          </div>
-          <div class="field">
-            <label for="last4">卡號末 4 碼</label>
-            <input id="last4" autocomplete="off" autocapitalize="characters" spellcheck="false"
-                   placeholder="例如 C156" maxlength="4" minlength="4" pattern="[0-9A-Fa-f]{4}" required>
-          </div>
+          <input id="last4" autocomplete="off" autocapitalize="characters" spellcheck="false"
+                 placeholder="例如 C156" maxlength="4" minlength="4" pattern="[0-9A-Fa-f]{4}" required>
           <button type="submit" class="primary">查詢</button>
         </div>
-        <p class="hint">刷卡時，車上螢幕會顯示「CARD 卡片編號 末 4 碼」，例如 CARD P001 C156。查過一次後，這支手機會記住。</p>
+        <p class="hint">刷卡時，車上螢幕會顯示「CARD」加上 4 碼，例如 CARD C156。查過一次後，這支手機會記住。</p>
         <p id="lookup-msg" class="bad-text" role="status"></p>
       </form>
       <div id="mycard" hidden>

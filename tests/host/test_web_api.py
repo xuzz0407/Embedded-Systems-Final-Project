@@ -44,15 +44,23 @@ def test_card_lookup_public():
     api = make_api()
     api.service.tap(UID1)                 # UID1 = 04A1B2C3，末 4 碼 B2C3
     api.service.topup("P002", 5, "other")
-    resp, data = call(api, "GET", "/api/card?id=p001&last4=b2c3")   # 不分大小寫
+    resp, data = call(api, "GET", "/api/card?last4=b2c3")   # 不分大小寫
     assert resp.status == 200
     assert data["passenger"]["id"] == "P001" and data["passenger"]["state"] == "ON_BUS"
     assert "uid" not in data["passenger"]
     assert [t["passenger_id"] for t in data["transactions"]] == ["P001"]  # 只看得到自己的交易
-    # 編號或末 4 碼任一不對都查不到，且回應相同
-    for q in ("id=P001&last4=0000", "id=P002&last4=B2C3", "id=P001", "last4=B2C3", "", "id=P999&last4=B2C3"):
+    # 末 4 碼不對、長度不對或沒給都查不到
+    for q in ("last4=0000", "last4=B2C", "last4=B2C3F", "id=P001", ""):
         resp, data = call(api, "GET", "/api/card?" + q)
         assert resp.status == 404 and data["code"] == "UNKNOWN_CARD"
+
+
+def test_card_lookup_ambiguous_last4():
+    api = make_api()
+    p = api.service.state["passengers"]
+    p["P002"]["uid"] = p["P002"]["uid"][:-4] + p["P001"]["uid"][-4:]   # 兩張卡末 4 碼相同
+    resp, data = call(api, "GET", "/api/card?last4=" + p["P001"]["uid"][-4:])
+    assert resp.status == 404 and data["code"] == "UNKNOWN_CARD"
 
 
 def test_fares_public():
