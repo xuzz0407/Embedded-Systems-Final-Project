@@ -42,19 +42,17 @@ def test_admin_endpoints_require_token():
 
 def test_card_lookup_public():
     api = make_api()
-    api.service.tap(UID1)
+    api.service.tap(UID1)                 # UID1 = 04A1B2C3，末 4 碼 B2C3
     api.service.topup("P002", 5, "other")
-    resp, data = call(api, "GET", "/api/card?uid=" + UID1.lower())
+    resp, data = call(api, "GET", "/api/card?id=p001&last4=b2c3")   # 不分大小寫
     assert resp.status == 200
     assert data["passenger"]["id"] == "P001" and data["passenger"]["state"] == "ON_BUS"
     assert "uid" not in data["passenger"]
     assert [t["passenger_id"] for t in data["transactions"]] == ["P001"]  # 只看得到自己的交易
-    resp, data = call(api, "GET", "/api/card?id=p001")   # 卡片編號（OLED 顯示）也可查，不分大小寫
-    assert resp.status == 200 and data["passenger"]["id"] == "P001"
-    assert call(api, "GET", "/api/card?id=P999")[0].status == 404
-    assert call(api, "GET", "/api/card?uid=DEADBEEF")[0].status == 404
-    assert call(api, "GET", "/api/card?uid=zz")[0].status == 404
-    assert call(api, "GET", "/api/card")[0].status == 404
+    # 編號或末 4 碼任一不對都查不到，且回應相同
+    for q in ("id=P001&last4=0000", "id=P002&last4=B2C3", "id=P001", "last4=B2C3", "", "id=P999&last4=B2C3"):
+        resp, data = call(api, "GET", "/api/card?" + q)
+        assert resp.status == 404 and data["code"] == "UNKNOWN_CARD"
 
 
 def test_fares_public():
