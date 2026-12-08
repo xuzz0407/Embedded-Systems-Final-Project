@@ -21,9 +21,12 @@ RFID_SPI_BAUDRATE = 1_000_000
 
 PIN_OLED_SDA = 14     # [規格] I2C1 SDA
 PIN_OLED_SCL = 15     # [規格] I2C1 SCL
-OLED_I2C_ID = 1
+OLED_I2C_ID = 1         # 只在 OLED_SOFT_I2C = False 時使用
 OLED_I2C_FREQ = 400_000
-OLED_I2C_ADDR = 0x3C  # [暫定] 常見位址，需以 tests/hardware/i2c_scan.py 確認
+# 實機（2026-12-08）：硬體 I2C1 掃得到 0x3C，但寫入指令一律 EIO；
+# 改用 SoftI2C 並開啟內建上拉後，100 kHz 與 400 kHz 皆正常（整頁更新約 24 ms @ 400 kHz）。
+OLED_SOFT_I2C = True
+OLED_I2C_ADDR = 0x3C  # 實機掃描確認
 OLED_WIDTH = 128
 OLED_HEIGHT = 64
 OLED_COLUMN_OFFSET = 2  # [暫定] SH1106 常見 2 像素水平偏移，需實機確認
