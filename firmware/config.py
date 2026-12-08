@@ -23,7 +23,7 @@ PIN_OLED_SDA = 14     # [規格] I2C1 SDA
 PIN_OLED_SCL = 15     # [規格] I2C1 SCL
 OLED_I2C_ID = 1
 OLED_I2C_FREQ = 400_000
-OLED_I2C_ADDR = 0x3C  # [暫定] 常見位址，需以 tests/hardware/i2c_scan.py 確認
+OLED_I2C_ADDR = 0x3C  # 2026-12-08 實機掃描確認
 OLED_WIDTH = 128
 OLED_HEIGHT = 64
 OLED_COLUMN_OFFSET = 2  # [暫定] SH1106 常見 2 像素水平偏移，需實機確認
@@ -33,7 +33,7 @@ PIN_LED_GREEN = 18    # [規格]
 PIN_LED_RED = 19      # [規格]
 PIN_BUZZER = 20       # [規格] PWM
 
-BUZZER_ACTIVE_HIGH = True  # [暫定] 觸發極性依實物確認
+BUZZER_ACTIVE_HIGH = True  # 2026-12-08 實機確認（無源蜂鳴器，可發不同音高）
 
 # ---------------------------------------------------------------------------
 # 路線與站點（Q2）
@@ -62,10 +62,14 @@ FARE_TABLE = {
 # ---------------------------------------------------------------------------
 # 餘額規則（Q4、Q5）
 # ---------------------------------------------------------------------------
-# [暫定] 上車最低餘額；0 代表上車時不檢查餘額。
+# 上車最低餘額：餘額 >= 此值才能上車。0 代表餘額只要不是負數就能上車
+# （例如只剩 5 元也能上車；餘額已是負數則拒絕上車，需先儲值）。
 MIN_BOARDING_BALANCE = 0
-# [暫定] 不允許負餘額：下車時餘額不足，行程轉為 PENDING（記錄下車站與應付車資），
-# 不扣款。PENDING 乘客不可再次上車；下次刷卡或儲值後自動嘗試補扣。
+# 允許負餘額（2026-12-08 依使用者決定）：下車時餘額不足照樣扣款，餘額可變負數，
+# 之後儲值會自然補回。設為 False 則改回舊規則：餘額不足時行程轉為 PENDING、不扣款，
+# 下次刷卡或儲值後再補扣。
+ALLOW_NEGATIVE_BALANCE = True
+# 只在 ALLOW_NEGATIVE_BALANCE = False 時有作用：儲值後自動補扣 PENDING 車資。
 SETTLE_PENDING_ON_TOPUP = True
 
 # ---------------------------------------------------------------------------
@@ -87,12 +91,12 @@ MAX_REQUEST_IDS = 100
 # ---------------------------------------------------------------------------
 # 預先登錄的模擬乘客（規格 4.1 節建議至少三張卡）
 # ---------------------------------------------------------------------------
-# UID 為佔位值！卡片到貨後以 tests/hardware/read_uid.py 讀出實際 UID 再替換。
+# UID 為 2026-12-08 實機讀到的三張卡（換卡時以 tests/hardware/read_uid.py 讀出再替換）。
 # 只在裝置上沒有任何快照檔時用來建立初始帳戶；之後以快照為準。
 SEED_PASSENGERS = [
-    {"id": "P001", "uid": "00000001", "type": "regular", "balance": 100},  # [暫定]
-    {"id": "P002", "uid": "00000002", "type": "student", "balance": 100},  # [暫定]
-    {"id": "P003", "uid": "00000003", "type": "regular", "balance": 20},   # [暫定] 用來測餘額不足
+    {"id": "P001", "uid": "0040C156", "type": "regular", "balance": 100},  # [暫定]
+    {"id": "P002", "uid": "9B109473", "type": "student", "balance": 100},  # [暫定]
+    {"id": "P003", "uid": "FBD69B73", "type": "regular", "balance": 20},   # [暫定] 用來測餘額不足
 ]
 
 # ---------------------------------------------------------------------------
@@ -125,7 +129,7 @@ WIFI_RETRY_MS = 10_000      # 連線失敗後多久重試；連線過程不阻�
 HTTP_PORT = 80
 HTTP_MAX_REQUEST_BYTES = 2048   # [暫定] 單一請求大小上限
 HTTP_READ_TIMEOUT_MS = 3000     # [暫定] 讀取逾時
-HTTP_MAX_CONNECTIONS = 3        # [暫定] 同時連線上限
+HTTP_MAX_CONNECTIONS = 6        # Dashboard 每 3 秒並行 3 個請求；6 可容納兩個瀏覽器同時開（2026-12-08 實機調整）
 API_TRANSACTIONS_DEFAULT = 20
 API_TRANSACTIONS_MAX = 50
 # [暫定] Web 管理操作（儲值）的存取限制：封閉內網 + 共用管理密碼（secrets.ADMIN_TOKEN），

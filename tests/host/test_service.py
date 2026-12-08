@@ -86,6 +86,37 @@ def test_t08_insufficient_goes_pending():
     assert all(t["type"] != "FARE" for t in svc.state["transactions"])
 
 
+def test_negative_balance_allowed_on_alight():
+    svc = make_service(ALLOW_NEGATIVE_BALANCE=True)
+    svc.tap(UID3)               # 餘額 20，A 上車
+    advance_to(svc, 3)          # D：車資 25
+    r = svc.tap(UID3)
+    assert r["ok"] and r["code"] == "ALIGHTED"
+    assert r["fare"] == 25 and r["balance"] == -5
+    p3 = svc.passengers()[2]
+    assert p3["state"] == "IDLE" and p3["balance"] == -5
+    assert svc.status()["pending_count"] == 0
+    assert [t["amount"] for t in svc.state["transactions"] if t["type"] == "FARE"] == [-25]
+
+
+def test_negative_balance_blocks_boarding_until_topup():
+    svc = make_service(ALLOW_NEGATIVE_BALANCE=True)
+    svc.tap(UID3)
+    advance_to(svc, 3)
+    svc.tap(UID3)               # 餘額 -5
+    r = svc.tap(UID3)
+    assert not r["ok"] and r["code"] == "LOW_BALANCE" and r["balance"] == -5
+    r = svc.topup("P003", 10, "req-neg")
+    assert r["ok"] and r["balance"] == 5 and r["settled_transaction_id"] is None
+    assert svc.tap(UID3)["code"] == "BOARDED"
+
+
+def test_low_but_positive_balance_can_board():
+    svc = make_service(ALLOW_NEGATIVE_BALANCE=True)
+    svc.state["passengers"]["P003"]["balance"] = 5   # 只剩 5 元，不到首段票價
+    assert svc.tap(UID3)["code"] == "BOARDED"
+
+
 def test_pending_cannot_board_and_retry_tap():
     svc = make_service()
     svc.tap(UID3)
