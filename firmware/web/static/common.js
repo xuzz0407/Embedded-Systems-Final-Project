@@ -50,6 +50,46 @@ function flash(node) {
   node.classList.add("flash");
 }
 
+// 路線圖：一條色帶 + 一台公車。站點改變時公車沿著色帶開過去，
+// 色帶依已行駛的距離填色；新的一趟從起點重新出現。
+let routeIdx = null;
+let routeRun = null;
+
+function routeBox() {
+  const ol = $("stops");
+  let box = ol.parentElement;
+  if (box.classList.contains("line-box")) return box;
+  box = el("div", null, "line-box");
+  ol.before(box);
+  const track = el("div", null, "track");
+  track.append(el("div", null, "fill"));
+  const bus = el("div", null, "bus-move");
+  bus.innerHTML = BUS_SVG;
+  box.append(track, bus, ol);
+  return box;
+}
+
+function moveBus(box, i, n, run) {
+  const bus = box.querySelector(".bus-move");
+  const restart = routeIdx === null || run !== routeRun || i < routeIdx;
+  if (restart) {
+    box.classList.add("jump");          // 新的一趟：不要倒著開回起點
+    box.style.setProperty("--i", i);
+    void box.offsetWidth;
+    box.classList.remove("jump");
+    if (routeIdx !== null) flash(bus);  // 淡入
+  } else if (i !== routeIdx) {
+    box.style.setProperty("--i", i);
+    bus.classList.remove("driving");
+    void bus.offsetWidth;
+    bus.classList.add("driving");
+    flash($("now-stop"));
+  }
+  box.style.setProperty("--n", n);
+  routeIdx = i;
+  routeRun = run;
+}
+
 // riders：{站名: [乘客代號]}，乘客頁不傳（不公開誰在車上）。
 function renderRoute(s, sub, riders) {
   $("route").textContent = s.route_id;
@@ -57,10 +97,10 @@ function renderRoute(s, sub, riders) {
   $("now-stop").textContent = s.current_stop;
   $("now-label").textContent = s.is_terminal ? "已到終點站" : "目前停靠";
   $("route-sub").textContent = sub;
+  moveBus(routeBox(), s.current_stop_index, s.stops.length, s.run_id);
   $("stops").replaceChildren(...s.stops.map((name, i) => {
     const li = el("li", null, "stop" + (i < s.current_stop_index ? " passed" : "") +
       (i === s.current_stop_index ? " here" : ""));
-    li.innerHTML = BUS_SVG;
     li.append(el("span", null, "dot"), el("span", name, "name"));
     const r = el("span", null, "riders");
     ((riders && riders[name]) || []).forEach((id) => r.append(el("span", id, "rider")));
