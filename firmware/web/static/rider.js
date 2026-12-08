@@ -1,4 +1,4 @@
-// 乘客頁：公車動態、票卡自助查詢、票價表。只呼叫公開 API，不需要管理密碼。
+// 乘客頁：公車動態、票卡自助查詢（卡片編號或卡號）、票價表。只呼叫公開 API，不需要管理密碼。
 "use strict";
 
 const UID_KEY = "bus-card-uid";
@@ -19,12 +19,12 @@ async function refreshStatus() {
 async function refreshCard() {
   if (!myUid) return;
   try {
-    const d = await getJson("/api/card?uid=" + encodeURIComponent(myUid));
+    const d = await getJson("/api/card?id=" + encodeURIComponent(myUid));
     showCard(d);
   } catch (e) {
     if (e.status === 404) {
       forget();
-      $("lookup-msg").textContent = "找不到這張卡，請確認卡號。";
+      $("lookup-msg").textContent = "找不到這張卡，請確認卡片編號。";
     }
   }
 }

@@ -347,16 +347,19 @@ class TicketingService:
     def passengers(self):
         return [self._passenger_view(pid) for pid in sorted(self.state["passengers"].keys())]
 
-    def card(self, raw_uid, limit=10):
-        """乘客自助查詢：以完整卡號查自己的帳戶與最近交易。查無此卡回傳 None。"""
-        try:
-            uid = passenger_mod.normalize_uid(raw_uid)
-        except ValueError:
-            return None
-        p = passenger_mod.find_by_uid(self.state["passengers"], uid)
-        if p is None:
-            return None
-        pid = p["id"]
+    def card(self, key, limit=10):
+        """乘客自助查詢：以卡片編號（例如 P001，刷卡時 OLED 會顯示）或完整卡號 UID
+        查自己的帳戶與最近交易。查無此卡回傳 None。"""
+        key = (key or "").strip().upper()
+        pid = key if key in self.state["passengers"] else None
+        if pid is None:
+            try:
+                p = passenger_mod.find_by_uid(self.state["passengers"], passenger_mod.normalize_uid(key))
+            except ValueError:
+                p = None
+            if p is None:
+                return None
+            pid = p["id"]
         mine = []
         if limit > 0:
             for t in reversed(self.state["transactions"]):
