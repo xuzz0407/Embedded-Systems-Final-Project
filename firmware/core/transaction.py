@@ -50,6 +50,7 @@ class TicketingService:
         self.fare_table = _get(settings, "FARE_TABLE")
         self.min_boarding_balance = _get(settings, "MIN_BOARDING_BALANCE", 0)
         self.settle_on_topup = _get(settings, "SETTLE_PENDING_ON_TOPUP", True)
+        self.allow_negative = _get(settings, "ALLOW_NEGATIVE_BALANCE", False)
         self.max_topup = _get(settings, "MAX_TOPUP_AMOUNT", 1000)
         self.max_balance = _get(settings, "MAX_BALANCE", 10000)
         self.max_transactions = _get(settings, "MAX_TRANSACTIONS", 300)
@@ -141,7 +142,7 @@ class TicketingService:
         return tx
 
     def _settle(self, p, trip):
-        """對 PENDING 行程補扣；呼叫前需確認餘額足夠。"""
+        """扣車資並結束行程。允許負餘額時可扣到負數；否則呼叫前需確認餘額足夠。"""
         p["balance"] -= trip["fare"]
         tx = self._add_tx(TX_FARE, p["id"], trip["trip_id"], -trip["fare"], p["balance"], trip["alighting_stop"])
         del self.state["active_trips"][p["id"]]
@@ -213,11 +214,11 @@ class TicketingService:
         def mutate():
             trip_mod.mark_alighted(trip, route["stop_ids"][idx], idx, fare)
             self._add_tx(TX_ALIGHT, p["id"], trip["trip_id"], 0, p["balance"], base["stop"])
-            if p["balance"] >= fare:
+            if self.allow_negative or p["balance"] >= fare:
                 tx = self._settle(p, trip)
                 return _result(True, "ALIGHTED", fare=fare, balance=p["balance"],
                                trip_id=trip["trip_id"], transaction_id=tx["transaction_id"], **base)
-            # 餘額不足：不允許負餘額，行程轉 PENDING（Q4 暫定）。
+            # 餘額不足且不允許負餘額：行程轉 PENDING（ALLOW_NEGATIVE_BALANCE = False 時）。
             trip["status"] = trip_mod.PENDING
             return _result(False, "INSUFFICIENT_BALANCE", fare=fare, balance=p["balance"],
                            trip_id=trip["trip_id"], **base)
