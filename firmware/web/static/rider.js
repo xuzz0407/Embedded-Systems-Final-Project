@@ -1,8 +1,10 @@
-// 乘客頁：公車動態、票卡自助查詢（卡片編號或卡號）、票價表。只呼叫公開 API，不需要管理密碼。
+// 乘客頁：公車動態、票卡自助查詢（卡片編號＋卡號末 4 碼）、票價表。只呼叫公開 API，不需要管理密碼。
 "use strict";
 
-const UID_KEY = "bus-card-uid";
-let myUid = localStorage.getItem(UID_KEY);
+const CARD_KEY = "bus-card";
+let myCard = null;
+try { myCard = JSON.parse(localStorage.getItem(CARD_KEY)); } catch (e) { /* 舊格式 */ }
+localStorage.removeItem("bus-card-uid"); // 舊版只存編號，已不能用
 
 async function refreshStatus() {
   try {
@@ -17,14 +19,15 @@ async function refreshStatus() {
 }
 
 async function refreshCard() {
-  if (!myUid) return;
+  if (!myCard || !myCard.id || !myCard.last4) return;
   try {
-    const d = await getJson("/api/card?id=" + encodeURIComponent(myUid));
+    const d = await getJson("/api/card?id=" + encodeURIComponent(myCard.id) +
+      "&last4=" + encodeURIComponent(myCard.last4));
     showCard(d);
   } catch (e) {
     if (e.status === 404) {
       forget();
-      $("lookup-msg").textContent = "找不到這張卡，請確認卡片編號。";
+      $("lookup-msg").textContent = "找不到這張卡，請確認卡片編號和卡號末 4 碼。";
     }
   }
 }
@@ -47,8 +50,8 @@ function showCard(d) {
 }
 
 function forget() {
-  myUid = null;
-  localStorage.removeItem(UID_KEY);
+  myCard = null;
+  localStorage.removeItem(CARD_KEY);
   $("mycard").hidden = true;
   $("lookup").hidden = false;
 }
@@ -56,12 +59,15 @@ function forget() {
 $("lookup").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   $("lookup-msg").textContent = "";
-  myUid = $("uid").value.replace(/[\s:]/g, "").toUpperCase();
-  localStorage.setItem(UID_KEY, myUid);
+  myCard = {
+    id: $("uid").value.trim().toUpperCase(),
+    last4: $("last4").value.replace(/[\s:]/g, "").toUpperCase(),
+  };
+  localStorage.setItem(CARD_KEY, JSON.stringify(myCard));
   await refreshCard();
 });
 
-$("forget").addEventListener("click", () => { forget(); $("uid").value = ""; $("uid").focus(); });
+$("forget").addEventListener("click", () => { forget(); $("uid").value = ""; $("last4").value = ""; $("uid").focus(); });
 
 async function loadFares() {
   try {

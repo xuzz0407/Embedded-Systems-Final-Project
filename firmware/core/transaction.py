@@ -165,7 +165,8 @@ class TicketingService:
             return _result(False, "UNKNOWN_CARD", stop=stop)
 
         pid = p["id"]
-        base = {"passenger_id": pid, "passenger_type": p["type"], "stop": stop}
+        base = {"passenger_id": pid, "passenger_type": p["type"], "stop": stop,
+                "uid_last4": p["uid"][-4:]}
         state = trip_mod.passenger_state(st["active_trips"], pid)
 
         if state == trip_mod.IDLE:
@@ -347,19 +348,14 @@ class TicketingService:
     def passengers(self):
         return [self._passenger_view(pid) for pid in sorted(self.state["passengers"].keys())]
 
-    def card(self, key, limit=10):
-        """乘客自助查詢：以卡片編號（例如 P001，刷卡時 OLED 會顯示）或完整卡號 UID
-        查自己的帳戶與最近交易。查無此卡回傳 None。"""
-        key = (key or "").strip().upper()
-        pid = key if key in self.state["passengers"] else None
-        if pid is None:
-            try:
-                p = passenger_mod.find_by_uid(self.state["passengers"], passenger_mod.normalize_uid(key))
-            except ValueError:
-                p = None
-            if p is None:
-                return None
-            pid = p["id"]
+    def card(self, card_id, last4, limit=10):
+        """乘客自助查詢：卡片編號（例如 P001）加卡號末 4 碼都正確才回傳；
+        兩者刷卡時 OLED 都會顯示。任一不符一律回傳 None，不透露是哪一項錯。"""
+        pid = (card_id or "").strip().upper()
+        tail = (last4 or "").strip().upper()
+        p = self.state["passengers"].get(pid)
+        if p is None or len(tail) != 4 or p["uid"][-4:] != tail:
+            return None
         mine = []
         if limit > 0:
             for t in reversed(self.state["transactions"]):

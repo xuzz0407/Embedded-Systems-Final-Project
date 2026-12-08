@@ -172,8 +172,9 @@ h3 { font-size: .95rem; margin: 20px 0 8px; }
 button.link { background: none; border: 0; padding: 0; margin-top: 10px; color: var(--line); text-decoration: underline; cursor: pointer; justify-self: start; font: inherit; font-size: .9rem; }
 
 .lookup { padding-top: 10px; }
-.lookup .row { display: flex; gap: 8px; }
-.lookup .row input { flex: 1; text-transform: uppercase; letter-spacing: .05em; }
+.lookup .row { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.lookup .field { flex: 1 1 110px; min-width: 0; display: grid; }
+.lookup .field input { width: 100%; text-transform: uppercase; letter-spacing: .05em; }
 .lookup .row .primary { margin-top: 0; padding: 9px 18px; }
 
 .mycard {
