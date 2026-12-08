@@ -5,7 +5,7 @@
 # 任一硬體初始化失敗只會停用該模組，其餘功能照常運作；
 # Wi-Fi 連不上也不影響本地刷卡、計費與儲存（規格 T14）。
 #
-# 本檔尚未在 Pico 2 W 實機執行過。
+# 2026-12-08 已在 Pico 2 W（MicroPython 1.29）實機開機驗證。
 
 import gc
 import time
@@ -23,6 +23,17 @@ try:
     import secrets  # 不進版控；由 secrets.example.py 複製修改
 except ImportError:
     secrets = None
+
+
+def make_oled_i2c():
+    """OLED 的 I2C 匯流排。實機上硬體 I2C 寫入會失敗，預設改用 SoftI2C（見 config.OLED_SOFT_I2C）。"""
+    from machine import Pin, I2C, SoftI2C
+    if getattr(config, "OLED_SOFT_I2C", False):
+        return SoftI2C(sda=Pin(config.PIN_OLED_SDA, pull=Pin.PULL_UP),
+                       scl=Pin(config.PIN_OLED_SCL, pull=Pin.PULL_UP),
+                       freq=config.OLED_I2C_FREQ)
+    return I2C(config.OLED_I2C_ID, sda=Pin(config.PIN_OLED_SDA), scl=Pin(config.PIN_OLED_SCL),
+               freq=config.OLED_I2C_FREQ)
 
 
 def log(*args):
@@ -43,7 +54,7 @@ class App:
 
     # ------------------------------------------------------------------
     def _init_hardware(self):
-        from machine import Pin, SPI, I2C, PWM
+        from machine import Pin, SPI, PWM
 
         try:
             from drivers.mfrc522 import MFRC522
@@ -60,8 +71,7 @@ class App:
         try:
             from drivers.sh1106 import SH1106
             from drivers.display import Display
-            i2c = I2C(config.OLED_I2C_ID, sda=Pin(config.PIN_OLED_SDA), scl=Pin(config.PIN_OLED_SCL),
-                      freq=config.OLED_I2C_FREQ)
+            i2c = make_oled_i2c()
             oled = SH1106(i2c, config.OLED_I2C_ADDR, config.OLED_WIDTH, config.OLED_HEIGHT,
                           config.OLED_COLUMN_OFFSET)
             self.display = Display(oled, config.RESULT_SCREEN_MS)
