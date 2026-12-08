@@ -3,61 +3,67 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>公車票證 Dashboard</title>
+<meta name="theme-color" content="#0d6e5f">
+<title>公車動態與票卡查詢</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header>
-  <h1>公車票證 Dashboard</h1>
-  <span id="conn" class="badge">連線中…</span>
+<header class="bar">
+  <div class="line-id"><span id="route" class="route-badge">—</span><span id="run-label">載入中</span></div>
+  <div class="bar-right">
+    <span id="conn" class="conn" role="status">連線中</span>
+    <a href="/admin" class="bar-btn">站務管理</a>
+  </div>
 </header>
 
 <main>
-  <section class="card" aria-labelledby="h-status">
-    <h2 id="h-status">站點狀態</h2>
-    <ol id="stops" class="stops"></ol>
-    <dl class="stats">
-      <div><dt>路線</dt><dd id="route">—</dd></div>
-      <div><dt>趟次</dt><dd id="run">—</dd></div>
-      <div><dt>車上人數</dt><dd id="onboard">—</dd></div>
-      <div><dt>待結算</dt><dd id="pending">—</dd></div>
-    </dl>
-    <p id="dropped" class="warn" hidden></p>
+  <section class="route" aria-labelledby="h-route">
+    <h1 id="h-route"><span id="now-label">目前停靠</span> <span id="now-stop" class="now-stop">—</span></h1>
+    <p id="route-sub" class="route-sub">　</p>
+    <div class="line-wrap"><ol id="stops" class="line" aria-label="站點"></ol></div>
   </section>
 
-  <section class="card wide" aria-labelledby="h-pax">
-    <h2 id="h-pax">乘客帳戶</h2>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>帳戶</th><th>卡號</th><th>票種</th><th class="num">餘額</th><th>狀態</th></tr></thead>
-        <tbody id="pax"></tbody>
-      </table>
-    </div>
-  </section>
+  <div class="split">
+    <section aria-labelledby="h-card">
+      <h2 id="h-card">我的票卡</h2>
+      <form id="lookup" class="panel lookup">
+        <label for="last4">卡號末 4 碼</label>
+        <div class="row">
+          <input id="last4" autocomplete="off" autocapitalize="characters" spellcheck="false"
+                 placeholder="例如 C156" maxlength="4" minlength="4" pattern="[0-9A-Fa-f]{4}" required>
+          <button type="submit" class="primary">查詢</button>
+        </div>
+        <p class="hint">刷卡時，車上螢幕會顯示「CARD」加上 4 碼，例如 CARD C156。查過一次後，這支手機會記住。</p>
+        <p id="lookup-msg" class="bad-text" role="status"></p>
+      </form>
+      <div id="mycard" hidden>
+        <div class="mycard">
+          <div class="top"><span id="my-id" class="pid"></span><span id="my-kind" class="kind"></span></div>
+          <span id="my-uid" class="uid"></span>
+          <span id="my-bal" class="bal"></span>
+          <span id="my-state" class="state"></span>
+          <button type="button" id="forget" class="link">換一張卡</button>
+        </div>
+        <h3>最近紀錄</h3>
+        <ol id="my-tx" class="tx"></ol>
+      </div>
+    </section>
 
-  <section class="card" aria-labelledby="h-topup">
-    <h2 id="h-topup">模擬儲值</h2>
-    <form id="topup">
-      <label>帳戶 <select id="tp-pid" required></select></label>
-      <label>金額（元） <input id="tp-amount" type="number" min="1" step="1" required></label>
-      <label>管理密碼 <input id="tp-token" type="password" autocomplete="off" required></label>
-      <button type="submit" id="tp-btn">儲值</button>
-    </form>
-    <p id="tp-msg" role="status"></p>
-  </section>
-
-  <section class="card wide" aria-labelledby="h-tx">
-    <h2 id="h-tx">最近交易</h2>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th class="num">序號</th><th>類型</th><th>帳戶</th><th>站</th><th class="num">金額</th><th class="num">餘額</th></tr></thead>
-        <tbody id="tx"></tbody>
-      </table>
-    </div>
-  </section>
+    <section aria-labelledby="h-fare">
+      <h2 id="h-fare">票價</h2>
+      <div class="panel">
+        <table class="fares">
+          <thead><tr><th scope="col">搭乘站數</th><th scope="col">一般票</th><th scope="col">學生票</th></tr></thead>
+          <tbody id="fares"></tbody>
+        </table>
+        <p class="hint">上車、下車各刷一次卡，下車時依搭乘站數扣款。餘額不足仍可下車，餘額會變成負數，下次上車前需先儲值。</p>
+      </div>
+    </section>
+  </div>
 </main>
 
-<footer>教學原型：模擬帳戶與金額，非真實票證或金流。交易以序號排序，不顯示時間。</footer>
-<script src="/app.js"></script>
+<footer>教學原型：帳戶與金額皆為模擬，非真實票證或金流。<a href="/admin">站務管理</a></footer>
+<script src="/common.js"></script>
+<script src="/rider.js"></script>
 </body>
 </html>

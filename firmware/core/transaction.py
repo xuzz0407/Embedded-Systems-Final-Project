@@ -165,7 +165,8 @@ class TicketingService:
             return _result(False, "UNKNOWN_CARD", stop=stop)
 
         pid = p["id"]
-        base = {"passenger_id": pid, "passenger_type": p["type"], "stop": stop}
+        base = {"passenger_id": pid, "passenger_type": p["type"], "stop": stop,
+                "uid_last4": p["uid"][-4:]}
         state = trip_mod.passenger_state(st["active_trips"], pid)
 
         if state == trip_mod.IDLE:
@@ -330,23 +331,44 @@ class TicketingService:
             "last_sequence": st["next_seq"] - 1,
         }
 
-    def passengers(self):
+    def _passenger_view(self, pid):
         st = self.state
-        out = []
-        ids = sorted(st["passengers"].keys())
-        for pid in ids:
-            p = st["passengers"][pid]
-            trip = st["active_trips"].get(pid)
-            out.append({
-                "id": pid,
-                "uid_masked": passenger_mod.mask_uid(p["uid"]),
-                "type": p["type"],
-                "balance": p["balance"],
-                "state": trip_mod.passenger_state(st["active_trips"], pid),
-                "boarding_stop": trip["boarding_stop"] if trip else None,
-                "pending_fare": trip["fare"] if (trip and trip["status"] == trip_mod.PENDING) else None,
-            })
-        return out
+        p = st["passengers"][pid]
+        trip = st["active_trips"].get(pid)
+        return {
+            "id": pid,
+            "uid_masked": passenger_mod.mask_uid(p["uid"]),
+            "type": p["type"],
+            "balance": p["balance"],
+            "state": trip_mod.passenger_state(st["active_trips"], pid),
+            "boarding_stop": trip["boarding_stop"] if trip else None,
+            "pending_fare": trip["fare"] if (trip and trip["status"] == trip_mod.PENDING) else None,
+        }
+
+    def passengers(self):
+        return [self._passenger_view(pid) for pid in sorted(self.state["passengers"].keys())]
+
+    def card(self, last4, limit=10):
+        """乘客自助查詢：只用卡號末 4 碼（刷卡時 OLED 會顯示）。
+        找不到、或有兩張以上的卡末 4 碼相同而無法分辨時，回傳 None。"""
+        tail = (last4 or "").strip().upper()
+        if len(tail) != 4:
+            return None
+        hits = [k for k, v in self.state["passengers"].items() if v["uid"][-4:] == tail]
+        if len(hits) != 1:
+            return None
+        pid = hits[0]
+        mine = []
+        if limit > 0:
+            for t in reversed(self.state["transactions"]):
+                if t["passenger_id"] == pid:
+                    mine.append(t)
+                    if len(mine) >= limit:
+                        break
+        return {"passenger": self._passenger_view(pid), "transactions": mine}
+
+    def fares(self):
+        return {"stops": list(self.state["route"]["stop_ids"]), "fare_table": self.fare_table}
 
     def transactions(self, limit=20):
         txs = self.state["transactions"]

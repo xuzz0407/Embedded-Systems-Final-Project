@@ -24,20 +24,60 @@ def test_status():
     assert data["current_stop"] == "A" and data["on_board_count"] == 0
 
 
+ADMIN = {"x-admin-token": TOKEN}
+
+
 def test_passengers():
-    _, data = call(make_api(), "GET", "/api/passengers")
+    _, data = call(make_api(), "GET", "/api/passengers", headers=ADMIN)
     assert [p["id"] for p in data["passengers"]] == ["P001", "P002", "P003"]
+
+
+def test_admin_endpoints_require_token():
+    api = make_api()
+    for path in ("/api/passengers", "/api/transactions"):
+        assert call(api, "GET", path)[0].status == 401
+        assert call(api, "GET", path, headers={"x-admin-token": "wrong"})[0].status == 401
+    assert call(make_api(token=""), "GET", "/api/passengers", headers={"x-admin-token": ""})[0].status == 403
+
+
+def test_card_lookup_public():
+    api = make_api()
+    api.service.tap(UID1)                 # UID1 = 04A1B2C3，末 4 碼 B2C3
+    api.service.topup("P002", 5, "other")
+    resp, data = call(api, "GET", "/api/card?last4=b2c3")   # 不分大小寫
+    assert resp.status == 200
+    assert data["passenger"]["id"] == "P001" and data["passenger"]["state"] == "ON_BUS"
+    assert "uid" not in data["passenger"]
+    assert [t["passenger_id"] for t in data["transactions"]] == ["P001"]  # 只看得到自己的交易
+    # 末 4 碼不對、長度不對或沒給都查不到
+    for q in ("last4=0000", "last4=B2C", "last4=B2C3F", "id=P001", ""):
+        resp, data = call(api, "GET", "/api/card?" + q)
+        assert resp.status == 404 and data["code"] == "UNKNOWN_CARD"
+
+
+def test_card_lookup_ambiguous_last4():
+    api = make_api()
+    p = api.service.state["passengers"]
+    p["P002"]["uid"] = p["P002"]["uid"][:-4] + p["P001"]["uid"][-4:]   # 兩張卡末 4 碼相同
+    resp, data = call(api, "GET", "/api/card?last4=" + p["P001"]["uid"][-4:])
+    assert resp.status == 404 and data["code"] == "UNKNOWN_CARD"
+
+
+def test_fares_public():
+    resp, data = call(make_api(), "GET", "/api/fares")
+    assert resp.status == 200 and data["stops"] == ["A", "B", "C", "D", "E"]
+    assert data["fare_table"]["regular"]["first_segment"] == 15
 
 
 def test_transactions_limit():
     api = make_api()
     for i in range(5):
         api.service.topup("P001", 1, "r%d" % i)
-    _, data = call(api, "GET", "/api/transactions?limit=2")
+    _, data = call(api, "GET", "/api/transactions?limit=2", headers=ADMIN)
     assert len(data["transactions"]) == 2
-    _, data = call(api, "GET", "/api/transactions?limit=999")
+    _, data = call(api, "GET", "/api/transactions?limit=999", headers=ADMIN)
     assert len(data["transactions"]) == 5
-    resp, _ = call(api, "GET", "/api/transactions?limit=-1")
+    resp, _ = call(api, "GET", "/api/transactions?limit=-1", headers=ADMIN)
     assert resp.status == 400
 
 
@@ -102,6 +142,7 @@ def test_static_files_whitelisted():
     api = make_api()
     resp = api.handle("GET", "/", {}, b"")
     assert resp.file_path == "/web/static/index.html"
+    assert api.handle("GET", "/admin", {}, b"").file_path == "/web/static/admin.html"
     assert api.handle("GET", "/../secrets.py", {}, b"").status == 404
 
 

@@ -4,12 +4,19 @@
 
 import json
 
+# 乘客頁（/）與管理頁（/admin）共用 style.css、common.js。
 STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/index.html": ("index.html", "text/html; charset=utf-8"),
-    "/app.js": ("app.js", "application/javascript; charset=utf-8"),
+    "/admin": ("admin.html", "text/html; charset=utf-8"),
+    "/admin.html": ("admin.html", "text/html; charset=utf-8"),
+    "/common.js": ("common.js", "application/javascript; charset=utf-8"),
+    "/rider.js": ("rider.js", "application/javascript; charset=utf-8"),
+    "/admin.js": ("admin.js", "application/javascript; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
 }
+
+CARD_TX_LIMIT = 10
 
 JSON_TYPE = "application/json"
 
@@ -82,14 +89,35 @@ class Api:
                 return _error(405, "METHOD_NOT_ALLOWED")
             return _json(200, self.service.status())
 
+        # --- 公開（乘客頁） ---
+        if path == "/api/fares":
+            if method != "GET":
+                return _error(405, "METHOD_NOT_ALLOWED")
+            return _json(200, self.service.fares())
+
+        if path == "/api/card":
+            if method != "GET":
+                return _error(405, "METHOD_NOT_ALLOWED")
+            info = self.service.card(query.get("last4", ""), CARD_TX_LIMIT)
+            if info is None:
+                return _error(404, "UNKNOWN_CARD")
+            return _json(200, info)
+
+        # --- 管理端（需 X-Admin-Token） ---
         if path == "/api/passengers":
             if method != "GET":
                 return _error(405, "METHOD_NOT_ALLOWED")
+            denied = self._check_admin(headers)
+            if denied:
+                return denied
             return _json(200, {"passengers": self.service.passengers()})
 
         if path == "/api/transactions":
             if method != "GET":
                 return _error(405, "METHOD_NOT_ALLOWED")
+            denied = self._check_admin(headers)
+            if denied:
+                return denied
             limit = self.tx_default
             raw = query.get("limit")
             if raw is not None:
@@ -107,12 +135,19 @@ class Api:
 
         return _error(404, "NOT_FOUND")
 
-    def _topup(self, headers, body):
-        # 存取限制（Q10 暫定）：共用管理密碼，以 X-Admin-Token 標頭送出。
+    def _check_admin(self, headers):
+        """管理端存取限制（Q10 暫定）：共用管理密碼，以 X-Admin-Token 標頭送出。
+        通過回傳 None，否則回傳錯誤 Response。"""
         if not self.admin_token:
-            return _error(403, "ADMIN_TOKEN_NOT_SET", "secrets.py 未設定 ADMIN_TOKEN，儲值功能停用")
+            return _error(403, "ADMIN_TOKEN_NOT_SET", "secrets.py 未設定 ADMIN_TOKEN，管理功能停用")
         if headers.get("x-admin-token", "") != self.admin_token:
             return _error(401, "UNAUTHORIZED")
+        return None
+
+    def _topup(self, headers, body):
+        denied = self._check_admin(headers)
+        if denied:
+            return denied
         try:
             if isinstance(body, (bytes, bytearray)):
                 body = body.decode()
