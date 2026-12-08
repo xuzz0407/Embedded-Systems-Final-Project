@@ -53,27 +53,43 @@ h2 { font-size: 1.05rem; font-weight: 700; margin: 28px 0 12px; }
 }
 .route-sub { margin: 8px 0 0; color: var(--muted); }
 .line-wrap { overflow-x: auto; padding: 8px 4px 4px; }
-.line {
-  list-style: none; margin: 18px 0 0; padding: 0;
-  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(64px, 1fr);
-  position: relative; min-width: 320px;
+/* 路線圖：--n 站數、--i 目前站（由 common.js 設定） */
+.line-box { position: relative; min-width: 320px; margin-top: 18px; --n: 5; --i: 0; --drive: 1.6s; --ease: cubic-bezier(.5, 0, .3, 1); }
+.line { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(64px, 1fr); position: relative; }
+.track {   /* 色帶：從第一站中心到最後一站中心 */
+  position: absolute; top: 46px; height: 10px; border-radius: 5px; background: var(--line-soft);
+  left: calc(50% / var(--n)); right: calc(50% / var(--n));
 }
-.line::before {   /* 路線色帶 */
-  content: ""; position: absolute; left: 32px; right: 32px; top: 46px;
-  height: 10px; border-radius: 5px; background: var(--line);
+.track .fill {
+  height: 100%; border-radius: inherit; background: var(--line);
+  width: calc(var(--i) / (var(--n) - 1) * 100%);
+  transition: width var(--drive) var(--ease);
 }
+.bus-move {
+  position: absolute; top: 0; z-index: 2; width: 40px; height: 28px;
+  left: calc((var(--i) + .5) / var(--n) * 100%); transform: translateX(-50%);
+  transition: left var(--drive) var(--ease);
+}
+.bus-move .bus { display: block; width: 40px; height: 28px; }
+.bus-move.driving .bus { animation: bump .2s ease-in-out 7 alternate; }   /* 開車時車身上下晃 */
+.bus-move.flash { animation: busin .6s ease-out; }
+@keyframes bump { to { transform: translateY(-2px); } }
+@keyframes busin { from { opacity: 0; transform: translate(-50%, -8px); } }
+.line-box.jump .fill, .line-box.jump .bus-move { transition: none; }
 .stop { position: relative; text-align: center; padding-top: 34px; }
-.stop .bus {
-  position: absolute; top: 0; left: 50%; transform: translateX(-50%);
-  width: 40px; height: 28px; visibility: hidden;
-}
-.stop.here .bus { visibility: visible; }
 .stop .dot {
   display: block; width: 34px; height: 34px; margin: 0 auto; border-radius: 50%;
-  background: var(--surface); border: 5px solid var(--line); position: relative;
+  background: var(--surface); border: 5px solid var(--line); position: relative; z-index: 1;
 }
 .stop.passed .dot { background: var(--line); }
 .stop.here .dot { background: var(--bus); border-color: var(--ink); }
+.stop.here .dot::after {   /* 目前停靠站：向外擴散的光圈 */
+  content: ""; position: absolute; inset: -5px; border-radius: 50%;
+  border: 3px solid var(--bus); animation: ping 2.2s ease-out infinite;
+}
+@keyframes ping { from { transform: scale(1); opacity: .9; } to { transform: scale(1.9); opacity: 0; } }
+.now-stop.flash { animation: arrive .5s var(--ease, ease-out) 1.1s backwards; }
+@keyframes arrive { from { opacity: 0; transform: translateY(12px); } }
 .stop .name { display: block; font-weight: 700; font-size: 1.15rem; margin-top: 6px; }
 .stop .riders { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 4px; min-height: 22px; }
 .rider { font-size: .75rem; background: var(--line-soft); color: var(--ink); border-radius: 10px; padding: 0 7px; }
@@ -161,7 +177,10 @@ input, select {
 
 footer { color: var(--muted); font-size: .8rem; text-align: center; padding: 8px 20px 28px; }
 
-@media (prefers-reduced-motion: reduce) { .flash { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  .flash, .bus-move .bus, .stop.here .dot::after { animation: none !important; }
+  .track .fill, .bus-move { transition: none !important; }
+}
 
 /* ---- 乘客頁 / 管理頁共用補充 ---- */
 .bar-right { display: flex; align-items: center; gap: 12px; }
