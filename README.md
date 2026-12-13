@@ -52,7 +52,7 @@ tests/
 | Q5 | PENDING 解除 | 僅在 `ALLOW_NEGATIVE_BALANCE = False` 時使用：下車餘額不足轉 PENDING，下次刷卡或儲值後自動補扣；未結清前不可上車 | `SETTLE_PENDING_ON_TOPUP` |
 | Q6 | 終點站 | 停在終點；車上沒有 ON_BUS 乘客時，再按按鈕才開新一趟（回第一站、`run_id`+1） | — |
 | Q7 | 同站重複刷卡 | 維持上車狀態、不扣款，回傳 `ALREADY_BOARDED` | — |
-| Q8 | 交易保留 | 最多 300 筆；超過時移除最舊並累計筆數，在 Dashboard 顯示提示；最近 100 個 `request_id` 保留去重結果 | `MAX_TRANSACTIONS`、`MAX_REQUEST_IDS` |
+| Q8 | 交易保留 | 最多 100 筆（**已定案**，2026-12-13；實機壓測 300 筆時每次存檔約 1.3 秒，100 筆約 0.36 秒）；超過時移除最舊並累計筆數，在 Dashboard 顯示提示；最近 100 個 `request_id` 保留去重結果 | `MAX_TRANSACTIONS`、`MAX_REQUEST_IDS` |
 | Q9 | Wi-Fi | STA 模式連手機熱點（**已定案**，2026-12-13） | `secrets.py` |
 | Q10 | 管理操作限制 | 封閉內網 + 共用管理密碼（`X-Admin-Token` 標頭，不分大小寫）；未設密碼則停用儲值（**已定案**，2026-12-13） | `secrets.ADMIN_TOKEN` |
 | Q11 | HTTP 實作 | 自寫 asyncio，不用第三方框架 | — |
