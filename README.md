@@ -3,10 +3,9 @@
 Group 12 期末專題：以 Raspberry Pi Pico 2 W + MicroPython 實作的模擬公車電子票證系統。
 規格見 [`TECHNICAL_SPEC.md`](TECHNICAL_SPEC.md)（v0.1）。
 
-> **目前狀態：初版程式，硬體尚未到貨。**
-> 核心邏輯已在電腦端以 CPython 與 MicroPython unix port 測試；
-> 所有硬體驅動（RC522、SH1106、LED、蜂鳴器、按鈕）、Wi-Fi 與 Pico 上的 Flash 寫入**都還沒有實機測試**。
-> 詳見下方「驗證狀態」。
+> **目前狀態（2026-12-13）：所有硬體模組已實機驗證，主要規則已定案。**
+> 展示日 2026-12-23。RC522、OLED、LED、蜂鳴器、按鈕、Flash、Wi-Fi 與 Dashboard 都已在 Pico 2 W 上測試通過；
+> 尚未定案的只剩分工與少數細部參數（見下方「設定與決策」）。
 
 ## 目錄
 
@@ -32,48 +31,57 @@ firmware/                 # 內容 = 部署到 Pico 根目錄的檔案
 │   ├── api.py            # API 路由（可在電腦測試）
 │   ├── server.py         # asyncio HTTP Server
 │   └── static/           # Dashboard（原生 HTML/CSS/JS，無 CDN）
+│                         #   index.html / rider.js：乘客頁 /；admin.html / admin.js：站務頁 /admin
 └── lib/THIRD_PARTY.md    # 第三方程式碼紀錄（目前沒有使用）
 tests/
 ├── host/                 # 電腦端測試
-└── hardware/             # 實機測試腳本（P0 驗證用）
+└── hardware/             # 實機測試腳本（硬體驗證與壓力測試）
 ```
 
-## 暫定決策（待組員確認）
+## 設定與決策
 
-規格中未定案的事項，本版先採用「規格分析與開發規劃」文件第 3.3 節的建議值，
-**全部集中在 `firmware/config.py`，並以 `[暫定]` 標示**。確認後改設定即可，不需改核心程式。
+所有可調整的規則與數字都集中在 `firmware/config.py`，未定案的值以 `[暫定]` 標示，改設定即可，不需改核心程式。
 
-| Q | 事項 | 本版暫定做法 | 設定位置 |
+### 已定案
+
+| Q | 事項 | 決定 | 設定位置 |
 | --- | --- | --- | --- |
-| Q1 | 站點切換方式 | 實體按鈕（GP16）推進；網頁推站屬擴充，未實作 | `PIN_BUTTON` |
-| Q2 | 站點 | A→E 五站，單向 | `STOP_IDS` |
-| Q3 | 票價 | 一般票與學生票各自獨立費率表。站差 1 收首段價，之後每站加價。一般票 15 / +5、學生票 12 / +4（**已定案**，2026-12-13；學生票等於一般票 8 折，免取整） | `FARE_TABLE` |
-| Q4 | 餘額不足 | 允許負餘額：餘額不是負數就能上車，下車照扣、可扣成負數；餘額為負時拒絕上車，需先儲值 | `ALLOW_NEGATIVE_BALANCE`、`MIN_BOARDING_BALANCE` |
-| Q5 | PENDING 解除 | 僅在 `ALLOW_NEGATIVE_BALANCE = False` 時使用：下車餘額不足轉 PENDING，下次刷卡或儲值後自動補扣；未結清前不可上車 | `SETTLE_PENDING_ON_TOPUP` |
-| Q6 | 終點站 | 停在終點，乘客可自己刷卡下車；終點再按按鈕＝全部下車：車上乘客一律以終點計費扣款（ALIGHT 交易標 `auto`），再開新一趟（回第一站、`run_id`+1）（**已定案**，2026-12-13） | — |
-| Q7 | 同站重複刷卡 | 維持上車狀態、不扣款，回傳 `ALREADY_BOARDED` | — |
-| Q8 | 交易保留 | 最多 100 筆（**已定案**，2026-12-13；實機壓測 300 筆時每次存檔約 1.3 秒，100 筆約 0.36 秒）；超過時移除最舊並累計筆數，在 Dashboard 顯示提示；最近 100 個 `request_id` 保留去重結果 | `MAX_TRANSACTIONS`、`MAX_REQUEST_IDS` |
-| Q9 | Wi-Fi | STA 模式連手機熱點（**已定案**，2026-12-13） | `secrets.py` |
-| Q10 | 管理操作限制 | 封閉內網 + 共用管理密碼（`X-Admin-Token` 標頭，不分大小寫）；未設密碼則停用儲值（**已定案**，2026-12-13） | `secrets.ADMIN_TOKEN` |
+| Q1 | 站點切換方式 | 實體按鈕（GP16）按一次推進一站（2026-12-08）；網頁推站屬擴充，未實作 | `PIN_BUTTON` |
+| Q3 | 票價 | 一般票與學生票各自獨立費率表；站差 1 收首段價，之後每站加價。一般票 15 / +5、學生票 12 / +4（學生票等於一般票 8 折，免取整）（2026-12-13） | `FARE_TABLE` |
+| Q4 | 餘額不足 | 允許負餘額：餘額不是負數就能上車，下車照扣、可扣成負數；餘額為負時拒絕上車，需先儲值（2026-12-08） | `ALLOW_NEGATIVE_BALANCE`、`MIN_BOARDING_BALANCE` |
+| Q6 | 終點站 | 停在終點，乘客可自己刷卡下車；終點再按按鈕＝全部下車：車上乘客一律以終點計費扣款（ALIGHT 交易標 `auto`），再開新一趟（回第一站、`run_id`+1）（2026-12-13） | — |
+| Q8 | 交易保留 | 最多 100 筆；超過時移除最舊並累計筆數，在 Dashboard 顯示提示。實機壓測 300 筆時每次存檔約 1.3 秒、100 筆約 0.36 秒，因此取 100（2026-12-13） | `MAX_TRANSACTIONS` |
+| Q9 | Wi-Fi | STA 模式連手機熱點（2026-12-13） | `secrets.py` |
+| Q10 | 管理操作限制 | 封閉內網 + 共用管理密碼（`X-Admin-Token` 標頭，不分大小寫）；未設密碼則停用管理功能（2026-12-13） | `secrets.ADMIN_TOKEN` |
 | Q11 | HTTP 實作 | 自寫 asyncio，不用第三方框架 | — |
 | Q12 | 驅動 | RC522、SH1106 皆自寫（支援 4/7/10 位元組 UID） | — |
-| Q13 | 韌體版本 | MicroPython v1.29.0（2026-08-24 build，`RPI_PICO2_W`，Raspberry Pi Pico 2 W with RP2350）；全組統一使用此版（**已定案**，2026-12-13） | — |
-| Q14 | 電腦端測試 | CPython + pytest，另可用 MicroPython unix port 執行同一組測試 | — |
+| Q13 | 韌體版本 | 全組統一 MicroPython v1.29.0（2026-08-24 build，`RPI_PICO2_W`）（2026-12-13） | — |
+| Q14 | 電腦端測試 | CPython + pytest，並以 MicroPython unix port 執行同一組測試 | — |
 | Q17 | 交易時間 | 不顯示時間，只顯示序號 | — |
-| — | 儲值上限 | 單筆 1000 元、餘額上限 10000 元 | `MAX_TOPUP_AMOUNT`、`MAX_BALANCE` |
-| — | 測試卡 UID | **佔位值**，卡片到貨後用 `tests/hardware/read_uid.py` 讀出再替換 | `SEED_PASSENGERS` |
+
+### 仍為暫定
+
+| Q | 事項 | 目前做法 | 設定位置 |
+| --- | --- | --- | --- |
+| Q2 | 站點 | A→E 五站，單向 | `STOP_IDS` |
+| Q5 | PENDING 解除 | 僅在 `ALLOW_NEGATIVE_BALANCE = False` 時使用（目前未啟用）：下車餘額不足轉 PENDING，下次刷卡或儲值後自動補扣 | `SETTLE_PENDING_ON_TOPUP` |
+| Q7 | 同站重複刷卡 | 維持上車狀態、不扣款，回傳 `ALREADY_BOARDED` | — |
+| — | 儲值上限 | 單筆 1000 元、餘額上限 10000 元；最近 100 個 `request_id` 保留去重結果 | `MAX_TOPUP_AMOUNT`、`MAX_BALANCE`、`MAX_REQUEST_IDS` |
+| — | 測試卡 | 三張實體卡（2026-12-08 讀出）：P001 一般、P002 學生、P003 一般（初始餘額 20，用來測餘額不足） | `SEED_PASSENGERS` |
+| — | 細部參數 | 蜂鳴器音型、LED 亮燈時間、輪詢間隔、OLED 偏移、HTTP 上限等 | `config.py` 中標 `[暫定]` 者 |
+| — | 分工 | 待組員討論 | — |
 
 ## 驗證狀態
 
 | 項目 | 狀態 |
 | --- | --- |
-| 計費、FSM、扣款、儲值、去重、交易上限（`core/`） | 電腦端測試通過（CPython 3.13 + pytest；MicroPython 1.22 unix port） |
-| JSON 快照保存、備份回復、寫入失敗回滾（`storage/`） | 電腦端以模擬檔案系統錯誤測試通過；**Pico 上 LittleFS 的斷電行為未測**（T12、T13 需實機） |
-| API 路由、輸入驗證、管理密碼（`web/api.py`） | 電腦端測試通過 |
-| HTTP Server（`web/server.py`） | 在 MicroPython unix port 上跑過：查詢、儲值、重送去重、請求過大 413、讀取逾時 408、超過連線數 503；**Pico 2 W 上未測** |
-| Dashboard 前端 | 以桌面瀏覽器連 unix port 伺服器測過，含手機寬度 |
-| `main.py` 整體組裝 | 以假的 `machine` 模組在 unix port 上跑過開機、刷卡、按鈕推站；**實機未測** |
-| RC522 驅動、SH1106 驅動、LED、蜂鳴器、按鈕、Wi-Fi | **完全未實機測試**，硬體到貨後依下方步驟驗證 |
+| 計費、FSM、扣款、儲值、去重、交易上限（`core/`） | 電腦端測試通過（CPython + pytest；MicroPython unix port）；實機刷卡計費通過 |
+| JSON 快照保存、備份回復、寫入失敗回滾（`storage/`） | 電腦端測試通過；實機 Flash 存取與重開機恢復通過。滿載壓測見 `tests/hardware/stress_transactions.py`；任意斷電（T12）仍未刻意測試 |
+| API 路由、輸入驗證、管理密碼（`web/api.py`） | 電腦端測試通過；實機經手機熱點操作通過 |
+| HTTP Server 與 Dashboard（乘客頁 `/`、站務頁 `/admin`） | 實機經手機熱點連線通過（2026-12-08） |
+| RC522、SH1106 OLED、蜂鳴器、按鈕 | 實機通過（2026-12-08） |
+| LED | 實機通過（2026-12-13） |
+| 終點清車、票價、管理密碼不分大小寫 | 實機通過（2026-12-13） |
 
 ## 電腦端測試
 
@@ -88,40 +96,49 @@ micropython tests/host/run_mp.py      # MicroPython unix port（不需 pytest）
 
 ## 部署到 Pico 2 W
 
-部署工具尚未定案，以下以 `mpremote` 為例：
+以下以 `mpremote` 為例（Windows 請在 PowerShell 中、專案資料夾內執行）：
 
-1. 燒錄 Pico 2 W 專用 MicroPython 韌體（`RPI_PICO2_W`），全組統一版本並記錄在本檔（Q13）。
-2. `cp firmware/secrets.example.py firmware/secrets.py`，填入 Wi-Fi 與管理密碼。
+1. 燒錄 Pico 2 W 專用 MicroPython 韌體 v1.29.0（`RPI_PICO2_W`）。
+2. 從範本複製出 `firmware/secrets.py`（`secrets.example.py` → `secrets.py`），填入 Wi-Fi（手機熱點）與管理密碼。此檔已列在 `.gitignore`，不進版控。
 3. 把 `firmware/` 的**內容**複製到 Pico 根目錄：
    ```bash
    cd firmware
    mpremote fs cp -r config.py main.py secrets.py core storage drivers web lib :
    ```
-4. 重新開機。OLED 待機畫面最後一行會顯示 IP，用瀏覽器開 `http://<IP>/`。
+4. 重新開機（`mpremote reset`）。OLED 待機畫面最後一行會顯示 IP，手機連同一個熱點後開 `http://<IP>/`（乘客頁）或 `http://<IP>/admin`（站務頁）。
+
+只改了少數檔案時，逐一上傳即可，例如 `mpremote fs cp firmware/core/transaction.py :core/transaction.py`。
+板子上已有 `secrets.py` 時不必重傳，避免覆蓋；要修改可先用 `mpremote fs cp :secrets.py firmware/secrets.py` 下載。
 
 裝置上的資料存在 `/data/state.json`（另有 `.bak` 備份）。
 修改 `SEED_PASSENGERS` 或 `STOP_IDS` 後，需刪除 `/data/state.json*` 才會套用（快照優先於設定檔）。
 
-## 硬體到貨後的驗證順序（P0）
+## 實機測試腳本
 
-接線方式見 [docs/WIRING.md](docs/WIRING.md)（含示意圖與腳位對照表）。
+接線方式見 [docs/WIRING.md](docs/WIRING.md)（含示意圖與腳位對照表）。以下腳本皆用 `mpremote run <檔案>` 執行，執行時會中斷主程式，結束後 `mpremote reset` 即恢復。
 
-1. `mpremote run tests/hardware/i2c_scan.py`：確認 OLED 位址，必要時改 `OLED_I2C_ADDR`。
-2. 上傳 `firmware/` 後執行 `tests/hardware/oled_test.py`：檢查外框是否完整，必要時改 `OLED_COLUMN_OFFSET`。
-3. `tests/hardware/read_uid.py`：確認 RC522 版本、讀卡距離、UID 長度與「持續貼卡只觸發一次」；把 UID 填入 `SEED_PASSENGERS`。
-4. `tests/hardware/feedback_test.py`：確認 LED、蜂鳴器極性與按鈕。
+| 腳本 | 用途 |
+| --- | --- |
+| `tests/hardware/i2c_scan.py` | 掃描 I2C，確認 OLED 位址 |
+| `tests/hardware/oled_test.py` | 檢查 OLED 外框是否完整（調 `OLED_COLUMN_OFFSET`） |
+| `tests/hardware/read_uid.py` | 確認 RC522 版本並讀出卡片 UID |
+| `tests/hardware/feedback_test.py` | LED、蜂鳴器與按鈕 |
+| `tests/hardware/stress_transactions.py` | 交易紀錄滿載壓測（在獨立資料夾 `/data_stress` 執行，結束後自動刪除，不動正式資料） |
 
 若自寫的 RC522 或 SH1106 驅動不穩，可改用社群驅動，並記錄在 `firmware/lib/THIRD_PARTY.md`。
 
 ## API
 
-| Method | Path | 說明 |
-| --- | --- | --- |
-| GET | `/` | Dashboard |
-| GET | `/api/status` | 路線、目前站點、趟次、車上人數、待結算人數、已移除交易筆數 |
-| GET | `/api/passengers` | 帳戶、票種、餘額、乘車狀態（UID 只顯示末 4 碼） |
-| GET | `/api/transactions?limit=20` | 最近交易，最新在前，最多 50 筆 |
-| POST | `/api/topup` | 模擬儲值，需 `X-Admin-Token` 標頭 |
+| Method | Path | 權限 | 說明 |
+| --- | --- | --- | --- |
+| GET | `/` | 公開 | 乘客頁：路線圖、票價、用卡號末 4 碼查餘額 |
+| GET | `/admin` | 頁面公開，資料需密碼 | 站務頁：全部乘客、交易紀錄、儲值 |
+| GET | `/api/status` | 公開 | 路線、目前站點、趟次、車上人數、待結算人數、已移除交易筆數 |
+| GET | `/api/fares` | 公開 | 站點與費率表 |
+| GET | `/api/card?last4=XXXX` | 公開 | 以卡號末 4 碼查詢該卡餘額、狀態與最近 10 筆交易 |
+| GET | `/api/passengers` | `X-Admin-Token` | 帳戶、票種、餘額、乘車狀態（UID 只顯示末 4 碼） |
+| GET | `/api/transactions?limit=20` | `X-Admin-Token` | 最近交易，最新在前，最多 50 筆 |
+| POST | `/api/topup` | `X-Admin-Token` | 模擬儲值 |
 
 儲值請求：
 
@@ -132,5 +149,5 @@ micropython tests/host/run_mp.py      # MicroPython unix port（不需 pytest）
 同一個 `request_id` 以相同內容重送，只會儲值一次並回傳原結果（`"duplicate": true`）；
 內容不同則回傳 409 `REQUEST_ID_CONFLICT`。
 
-交易類型：`BOARD`、`ALIGHT`（事件，金額 0）、`FARE`（扣款，金額為負）、`TOPUP`（儲值，金額為正）。
+交易類型：`BOARD`、`ALIGHT`（事件，金額 0；終點清車產生的會帶 `"auto": true`）、`FARE`（扣款，金額為負）、`TOPUP`（儲值，金額為正）。
 `amount` 一律代表餘額變動量。
