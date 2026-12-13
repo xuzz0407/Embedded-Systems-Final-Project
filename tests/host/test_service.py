@@ -242,18 +242,65 @@ def test_sequence_increments_and_persists():
     assert r["transaction_id"] == "T000003"
 
 
-def test_t17_terminal_blocks_new_run_with_passengers():
+def test_t17_terminal_auto_alights_remaining_passengers():
+    svc = make_service()
+    svc.tap(UID1)                 # 一般票 A 上車
+    advance_to(svc, 1)
+    svc.tap(UID2)                 # 學生票 B 上車
+    advance_to(svc, 4)
+    r = svc.advance_stop()        # 終點再按：全部下車扣款後開新一趟
+    assert r["ok"] and r["code"] == "NEW_RUN" and r["auto_alighted"] == 2
+    ps = svc.passengers()
+    assert ps[0]["state"] == "IDLE" and ps[0]["balance"] == 100 - 30   # A→E 4 站
+    assert ps[1]["state"] == "IDLE" and ps[1]["balance"] == 100 - 20   # B→E 3 站
+    txs = svc.state["transactions"]
+    auto = [t for t in txs if t.get("auto")]
+    assert [t["type"] for t in auto] == ["ALIGHT", "ALIGHT"]
+    assert all(t["stop_id"] == "E" for t in auto)
+    fares = [t for t in txs if t["type"] == "FARE"]
+    assert [t["amount"] for t in fares] == [-30, -20]
+    st = svc.status()
+    assert st["current_stop"] == "A" and st["run_id"] == 2 and st["on_board_count"] == 0
+
+
+def test_terminal_self_alight_then_new_run():
     svc = make_service()
     svc.tap(UID1)
     advance_to(svc, 4)
+    svc.tap(UID1)                 # 在終點自己刷卡下車
     r = svc.advance_stop()
-    assert not r["ok"] and r["code"] == "RUN_HAS_PASSENGERS" and r["on_board"] == 1
-    assert svc.passengers()[0]["state"] == "ON_BUS"
-    svc.tap(UID1)                 # 在終點下車
+    assert r["ok"] and r["code"] == "NEW_RUN" and r["auto_alighted"] == 0
+    assert svc.passengers()[0]["balance"] == 70
+
+
+def test_terminal_auto_alight_negative_balance():
+    svc = make_service(ALLOW_NEGATIVE_BALANCE=True)
+    svc.tap(UID3)                 # 餘額 20
+    advance_to(svc, 4)
+    r = svc.advance_stop()
+    assert r["ok"] and r["auto_alighted"] == 1
+    p = svc.passengers()[2]
+    assert p["state"] == "IDLE" and p["balance"] == 20 - 30   # 允許負餘額
+
+
+def test_terminal_auto_alight_pending_when_negative_not_allowed():
+    svc = make_service(ALLOW_NEGATIVE_BALANCE=False)
+    svc.tap(UID3)
+    advance_to(svc, 4)
     r = svc.advance_stop()
     assert r["ok"] and r["code"] == "NEW_RUN"
-    st = svc.status()
-    assert st["current_stop"] == "A" and st["run_id"] == 2
+    p = svc.passengers()[2]
+    assert p["state"] == "PENDING" and p["balance"] == 20 and p["pending_fare"] == 30
+
+
+def test_terminal_auto_alight_rolls_back_on_save_failure():
+    svc = make_service()
+    svc.tap(UID1)
+    advance_to(svc, 4)
+    svc.repo.fail = True
+    assert svc.advance_stop()["code"] == "SAVE_FAILED"
+    assert svc.passengers()[0]["state"] == "ON_BUS" and svc.passengers()[0]["balance"] == 100
+    assert svc.status()["current_stop"] == "E"
 
 
 def test_new_run_allowed_with_pending():
