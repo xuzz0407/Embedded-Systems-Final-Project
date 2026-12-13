@@ -136,11 +136,11 @@ class Api:
         return _error(404, "NOT_FOUND")
 
     def _check_admin(self, headers):
-        """管理端存取限制（Q10 暫定）：共用管理密碼，以 X-Admin-Token 標頭送出。
-        通過回傳 None，否則回傳錯誤 Response。"""
+        """管理端存取限制（Q10，2026-12-13 定案）：共用管理密碼，以 X-Admin-Token 標頭送出。
+        比對不分大小寫（使用者要求）。通過回傳 None，否則回傳錯誤 Response。"""
         if not self.admin_token:
             return _error(403, "ADMIN_TOKEN_NOT_SET", "secrets.py 未設定 ADMIN_TOKEN，管理功能停用")
-        if headers.get("x-admin-token", "") != self.admin_token:
+        if headers.get("x-admin-token", "").lower() != self.admin_token.lower():
             return _error(401, "UNAUTHORIZED")
         return None
 

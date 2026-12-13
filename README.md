@@ -54,7 +54,7 @@ tests/
 | Q7 | 同站重複刷卡 | 維持上車狀態、不扣款，回傳 `ALREADY_BOARDED` | — |
 | Q8 | 交易保留 | 最多 300 筆；超過時移除最舊並累計筆數，在 Dashboard 顯示提示；最近 100 個 `request_id` 保留去重結果 | `MAX_TRANSACTIONS`、`MAX_REQUEST_IDS` |
 | Q9 | Wi-Fi | STA 模式連手機熱點（**已定案**，2026-12-13） | `secrets.py` |
-| Q10 | 管理操作限制 | 封閉內網 + 共用管理密碼（`X-Admin-Token` 標頭）；未設密碼則停用儲值 | `secrets.ADMIN_TOKEN` |
+| Q10 | 管理操作限制 | 封閉內網 + 共用管理密碼（`X-Admin-Token` 標頭，不分大小寫）；未設密碼則停用儲值（**已定案**，2026-12-13） | `secrets.ADMIN_TOKEN` |
 | Q11 | HTTP 實作 | 自寫 asyncio，不用第三方框架 | — |
 | Q12 | 驅動 | RC522、SH1106 皆自寫（支援 4/7/10 位元組 UID） | — |
 | Q13 | 韌體版本 | MicroPython v1.29.0（2026-08-24 build，`RPI_PICO2_W`，Raspberry Pi Pico 2 W with RP2350）；全組統一使用此版（**已定案**，2026-12-13） | — |
