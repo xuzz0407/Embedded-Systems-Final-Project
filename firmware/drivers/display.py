@@ -31,7 +31,6 @@ _TITLES = {
     "SAVE_FAILED": "SAVE FAILED",
     "ADVANCED": "NEXT STOP",
     "NEW_RUN": "NEW RUN",
-    "RUN_HAS_PASSENGERS": "PAX ON BOARD",
 }
 
 
@@ -71,8 +70,8 @@ def result_lines(result):
         lines.append("FARE: %d" % result["fare"])
     if result.get("balance") is not None:
         lines.append("BAL: %d" % result["balance"])
-    if code == "RUN_HAS_PASSENGERS":
-        lines.append("ON BUS: %d" % result.get("on_board", 0))
+    if code == "NEW_RUN" and result.get("auto_alighted"):
+        lines.append("AUTO ALIGHT: %d" % result["auto_alighted"])
     return [_fit(x) for x in lines[:8]]
 
 

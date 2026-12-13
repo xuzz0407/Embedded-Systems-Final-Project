@@ -40,6 +40,13 @@ def test_admin_endpoints_require_token():
     assert call(make_api(token=""), "GET", "/api/passengers", headers={"x-admin-token": ""})[0].status == 403
 
 
+def test_admin_token_case_insensitive():
+    api = make_api(token="NtutCsie")
+    for given in ("ntutcsie", "NTUTCSIE", "NtutCsie"):
+        assert call(api, "GET", "/api/passengers", headers={"x-admin-token": given})[0].status == 200
+    assert call(api, "GET", "/api/passengers", headers={"x-admin-token": "ntutcsi"})[0].status == 401
+
+
 def test_card_lookup_public():
     api = make_api()
     api.service.tap(UID1)                 # UID1 = 04A1B2C3，末 4 碼 B2C3
