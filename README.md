@@ -47,17 +47,17 @@ tests/
 | --- | --- | --- | --- |
 | Q1 | 站點切換方式 | 實體按鈕（GP16）推進；網頁推站屬擴充，未實作 | `PIN_BUTTON` |
 | Q2 | 站點 | A→E 五站，單向 | `STOP_IDS` |
-| Q3 | 票價 | 一般票與學生票各自獨立費率表。站差 1 收首段價，之後每站加價。一般票 15 / +5（規格範例）；學生票 12 / +4 **僅為測試值** | `FARE_TABLE` |
+| Q3 | 票價 | 一般票與學生票各自獨立費率表。站差 1 收首段價，之後每站加價。一般票 15 / +5、學生票 12 / +4（**已定案**，2026-12-13；學生票等於一般票 8 折，免取整） | `FARE_TABLE` |
 | Q4 | 餘額不足 | 允許負餘額：餘額不是負數就能上車，下車照扣、可扣成負數；餘額為負時拒絕上車，需先儲值 | `ALLOW_NEGATIVE_BALANCE`、`MIN_BOARDING_BALANCE` |
 | Q5 | PENDING 解除 | 僅在 `ALLOW_NEGATIVE_BALANCE = False` 時使用：下車餘額不足轉 PENDING，下次刷卡或儲值後自動補扣；未結清前不可上車 | `SETTLE_PENDING_ON_TOPUP` |
-| Q6 | 終點站 | 停在終點；車上沒有 ON_BUS 乘客時，再按按鈕才開新一趟（回第一站、`run_id`+1） | — |
+| Q6 | 終點站 | 停在終點，乘客可自己刷卡下車；終點再按按鈕＝全部下車：車上乘客一律以終點計費扣款（ALIGHT 交易標 `auto`），再開新一趟（回第一站、`run_id`+1）（**已定案**，2026-12-13） | — |
 | Q7 | 同站重複刷卡 | 維持上車狀態、不扣款，回傳 `ALREADY_BOARDED` | — |
-| Q8 | 交易保留 | 最多 300 筆；超過時移除最舊並累計筆數，在 Dashboard 顯示提示；最近 100 個 `request_id` 保留去重結果 | `MAX_TRANSACTIONS`、`MAX_REQUEST_IDS` |
-| Q9 | Wi-Fi | STA 模式連手機熱點或區域網路 | `secrets.py` |
-| Q10 | 管理操作限制 | 封閉內網 + 共用管理密碼（`X-Admin-Token` 標頭）；未設密碼則停用儲值 | `secrets.ADMIN_TOKEN` |
+| Q8 | 交易保留 | 最多 100 筆（**已定案**，2026-12-13；實機壓測 300 筆時每次存檔約 1.3 秒，100 筆約 0.36 秒）；超過時移除最舊並累計筆數，在 Dashboard 顯示提示；最近 100 個 `request_id` 保留去重結果 | `MAX_TRANSACTIONS`、`MAX_REQUEST_IDS` |
+| Q9 | Wi-Fi | STA 模式連手機熱點（**已定案**，2026-12-13） | `secrets.py` |
+| Q10 | 管理操作限制 | 封閉內網 + 共用管理密碼（`X-Admin-Token` 標頭，不分大小寫）；未設密碼則停用儲值（**已定案**，2026-12-13） | `secrets.ADMIN_TOKEN` |
 | Q11 | HTTP 實作 | 自寫 asyncio，不用第三方框架 | — |
 | Q12 | 驅動 | RC522、SH1106 皆自寫（支援 4/7/10 位元組 UID） | — |
-| Q13 | 韌體版本 | **未定**，實機測試後填入 | — |
+| Q13 | 韌體版本 | MicroPython v1.29.0（2026-08-24 build，`RPI_PICO2_W`，Raspberry Pi Pico 2 W with RP2350）；全組統一使用此版（**已定案**，2026-12-13） | — |
 | Q14 | 電腦端測試 | CPython + pytest，另可用 MicroPython unix port 執行同一組測試 | — |
 | Q17 | 交易時間 | 不顯示時間，只顯示序號 | — |
 | — | 儲值上限 | 單筆 1000 元、餘額上限 10000 元 | `MAX_TOPUP_AMOUNT`、`MAX_BALANCE` |
