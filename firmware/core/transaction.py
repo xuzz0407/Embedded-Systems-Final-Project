@@ -252,17 +252,45 @@ class TicketingService:
                                run_id=route["run_id"], terminal=station_mod.is_terminal(route))
             return self._apply(mutate)
 
-        # 已在終點（Q6 暫定）：車上仍有乘客則拒絕開新一趟，不清除任何行程。
-        n = trip_mod.on_board_count(st["active_trips"])
-        if n > 0:
-            return _result(False, "RUN_HAS_PASSENGERS", stop=station_mod.current_stop(route),
-                           on_board=n)
+        # 已在終點（Q6，2026-12-13 定案）：再按一次按鈕＝「終點清車」後開新一趟。
+        # 車上仍是 ON_BUS 的乘客一律視為在終點下車並照常扣款（與自己刷卡下車同價），
+        # 每位都會留下 ALIGHT（auto=True）與 FARE 交易，不靜默清除行程（規格 T17）。
+        # 已是 PENDING 的行程保留，等儲值或刷卡補扣。整個動作與開新一趟一起保存。
+        terminal_idx = route["current_stop_index"]
+        terminal_stop = station_mod.current_stop(route)
+        on_bus = []
+        for pid in sorted(st["active_trips"]):
+            if st["active_trips"][pid]["status"] == trip_mod.ON_BUS:
+                on_bus.append(pid)
+        fares = {}
+        for pid in on_bus:
+            trip = st["active_trips"][pid]
+            p = st["passengers"][pid]
+            try:
+                fares[pid] = fare_mod.calculate_fare(trip["boarding_index"], terminal_idx, p["type"],
+                                                     self.fare_table, len(route["stop_ids"]))
+            except fare_mod.FareError:
+                return _result(False, "INVALID_TRIP", stop=terminal_stop, passenger_id=pid)
 
         def mutate_new_run():
+            auto = []
+            for pid in on_bus:
+                trip = st["active_trips"][pid]
+                p = st["passengers"][pid]
+                fare = fares[pid]
+                trip_mod.mark_alighted(trip, terminal_stop, terminal_idx, fare)
+                tx = self._add_tx(TX_ALIGHT, pid, trip["trip_id"], 0, p["balance"], terminal_stop)
+                tx["auto"] = True
+                if self.allow_negative or p["balance"] >= fare:
+                    self._settle(p, trip)
+                else:
+                    trip["status"] = trip_mod.PENDING
+                auto.append({"passenger_id": pid, "fare": fare, "balance": p["balance"]})
             route["current_stop_index"] = 0
             route["run_id"] += 1
             return _result(True, "NEW_RUN", stop=station_mod.current_stop(route),
-                           run_id=route["run_id"], terminal=False)
+                           run_id=route["run_id"], terminal=False,
+                           auto_alighted=len(auto), auto_alight=auto)
         return self._apply(mutate_new_run)
 
     # ------------------------------------------------------------------
