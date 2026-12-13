@@ -57,7 +57,7 @@ tests/
 | Q10 | 管理操作限制 | 封閉內網 + 共用管理密碼（`X-Admin-Token` 標頭）；未設密碼則停用儲值 | `secrets.ADMIN_TOKEN` |
 | Q11 | HTTP 實作 | 自寫 asyncio，不用第三方框架 | — |
 | Q12 | 驅動 | RC522、SH1106 皆自寫（支援 4/7/10 位元組 UID） | — |
-| Q13 | 韌體版本 | **未定**，實機測試後填入 | — |
+| Q13 | 韌體版本 | MicroPython v1.29.0（2026-08-24 build，`RPI_PICO2_W`，Raspberry Pi Pico 2 W with RP2350）；全組統一使用此版（**已定案**，2026-12-13） | — |
 | Q14 | 電腦端測試 | CPython + pytest，另可用 MicroPython unix port 執行同一組測試 | — |
 | Q17 | 交易時間 | 不顯示時間，只顯示序號 | — |
 | — | 儲值上限 | 單筆 1000 元、餘額上限 10000 元 | `MAX_TOPUP_AMOUNT`、`MAX_BALANCE` |
