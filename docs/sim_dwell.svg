@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" viewBox="0 0 1200 400" font-family="'Noto Sans TC','Microsoft JhengHei','PingFang TC','WenQuanYi Zen Hei',sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="24" y="40" font-size="22" font-weight="700" fill="#191919">自動行駛停站策略比較（模擬）</text>
+<text x="24" y="66" font-size="14" fill="#666666">每種策略模擬 500 趟，遇到的乘客完全相同；乘客模型為假設值，只比較策略間的相對差異</text>
+<text x="176" y="145" font-size="15" text-anchor="end" font-weight="400" fill="#191919" dominant-baseline="middle">固定停 8 秒</text>
+<text x="176" y="207" font-size="15" text-anchor="end" font-weight="400" fill="#191919" dominant-baseline="middle">固定停 20 秒</text>
+<text x="176" y="269" font-size="15" text-anchor="end" font-weight="400" fill="#191919" dominant-baseline="middle">刷卡延長</text>
+<text x="176" y="331" font-size="15" text-anchor="end" font-weight="700" fill="#191919" dominant-baseline="middle">刷卡延長＋統計預測</text>
+<text x="190" y="100" font-size="15" font-weight="700" fill="#191919">每趟漏載（人）</text>
+<line x1="190" y1="114" x2="190" y2="362" stroke="#d9d9d9" stroke-width="1"/>
+<path d="M190,133.0 h226.0 a4,4 0 0 1 4,4 v16 a4,4 0 0 1 -4,4 h-226.0 z" fill="#257de0"><title>固定停 8 秒：0.41</title></path>
+<text x="428.0" y="145.0" font-size="14" fill="#191919" dominant-baseline="middle">0.41</text>
+<text x="198.0" y="207.0" font-size="14" fill="#191919" dominant-baseline="middle">0.00</text>
+<text x="198.0" y="269.0" font-size="14" fill="#191919" dominant-baseline="middle">0.00</text>
+<text x="198.0" y="331.0" font-size="14" fill="#191919" dominant-baseline="middle">0.00</text>
+<text x="520" y="100" font-size="15" font-weight="700" fill="#191919">每趟漏刷（人）</text>
+<line x1="520" y1="114" x2="520" y2="362" stroke="#d9d9d9" stroke-width="1"/>
+<path d="M520,133.0 h226.0 a4,4 0 0 1 4,4 v16 a4,4 0 0 1 -4,4 h-226.0 z" fill="#257de0"><title>固定停 8 秒：2.18</title></path>
+<text x="758.0" y="145.0" font-size="14" fill="#191919" dominant-baseline="middle">2.18</text>
+<text x="528.0" y="207.0" font-size="14" fill="#191919" dominant-baseline="middle">0.00</text>
+<path d="M520,257.0 h59.6 a4,4 0 0 1 4,4 v16 a4,4 0 0 1 -4,4 h-59.6 z" fill="#257de0"><title>刷卡延長：0.60</title></path>
+<text x="591.6" y="269.0" font-size="14" fill="#191919" dominant-baseline="middle">0.60</text>
+<text x="528.0" y="331.0" font-size="14" fill="#191919" dominant-baseline="middle">0.06</text>
+<text x="850" y="100" font-size="15" font-weight="700" fill="#191919">每趟停站總時間（秒）</text>
+<line x1="850" y1="114" x2="850" y2="362" stroke="#d9d9d9" stroke-width="1"/>
+<path d="M850,133.0 h88.0 a4,4 0 0 1 4,4 v16 a4,4 0 0 1 -4,4 h-88.0 z" fill="#257de0"><title>固定停 8 秒：32</title></path>
+<text x="950.0" y="145.0" font-size="14" fill="#191919" dominant-baseline="middle">32</text>
+<path d="M850,195.0 h226.0 a4,4 0 0 1 4,4 v16 a4,4 0 0 1 -4,4 h-226.0 z" fill="#257de0"><title>固定停 20 秒：80</title></path>
+<text x="1088.0" y="207.0" font-size="14" fill="#191919" dominant-baseline="middle">80</text>
+<path d="M850,257.0 h160.3 a4,4 0 0 1 4,4 v16 a4,4 0 0 1 -4,4 h-160.3 z" fill="#257de0"><title>刷卡延長：57</title></path>
+<text x="1022.3" y="269.0" font-size="14" fill="#191919" dominant-baseline="middle">57</text>
+<path d="M850,319.0 h198.2 a4,4 0 0 1 4,4 v16 a4,4 0 0 1 -4,4 h-198.2 z" fill="#257de0"><title>刷卡延長＋統計預測：70</title></path>
+<text x="1060.2" y="331.0" font-size="14" fill="#191919" dominant-baseline="middle">70</text>
+</svg>

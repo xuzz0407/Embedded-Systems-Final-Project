@@ -153,6 +153,18 @@ micropython tests/host/run_mp.py      # MicroPython unix port（不需 pytest）
 裝置上的資料存在 `/data/state.json`（另有 `.bak` 備份）。
 修改 `SEED_PASSENGERS` 或 `STOP_IDS` 後，需刪除 `/data/state.json*` 才會套用（快照優先於設定檔）。
 
+## 停站策略模擬器
+
+`tools/sim_dwell.py` 直接使用韌體的 `core/autopilot.py` 與 `core/forecast.py`，在電腦上模擬多趟行駛，
+比較「固定停 8 秒」「固定停 20 秒」「刷卡延長」「刷卡延長＋統計預測」四種策略的漏載、漏刷與停站時間（只需 Python 3 標準函式庫）：
+
+```bash
+python3 tools/sim_dwell.py --svg docs/sim_dwell.svg
+```
+
+乘客模型（各站上車人數、目的地、走到讀卡機的時間）是寫在檔案開頭的假設值，結果只用來比較策略間的相對差異。
+目前結果見 [docs/sim_dwell.svg](docs/sim_dwell.svg)。
+
 ## 實機測試腳本
 
 接線方式見 [docs/WIRING.md](docs/WIRING.md)（含示意圖與腳位對照表）。以下腳本皆用 `mpremote run <檔案>` 執行，執行時會中斷主程式，結束後 `mpremote reset` 即恢復。
