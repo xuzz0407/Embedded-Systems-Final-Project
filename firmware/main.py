@@ -17,6 +17,9 @@ except ImportError:
 
 import config
 from core.transaction import TicketingService
+from core.monitor import Monitor
+from core.autopilot import AutoPilot
+from core.enroll import Enrollment
 from storage.repository import JsonRepository
 
 try:
@@ -33,6 +36,11 @@ class App:
     def __init__(self):
         repo = JsonRepository(config.DATA_DIR, config.SNAPSHOT_NAME)
         self.service = TicketingService(repo, config)
+        self.monitor = Monitor()  # 異常提醒，只存 RAM
+        self.enroll = Enrollment(getattr(config, "ENROLL_TIMEOUT_MS", 30000))
+        self.autopilot = AutoPilot(getattr(config, "AUTO_DWELL_MS", 8000), getattr(config, "AUTO_EXTEND_MS", 3000),
+                                   getattr(config, "AUTO_MAX_DWELL_MS", 20000),
+                                   enabled=getattr(config, "AUTO_MODE_DEFAULT", False))
         log("state loaded from:", repo.last_load_source or "seed (new)")
         self.rfid = None
         self.display = None
@@ -73,7 +81,7 @@ class App:
             pwm = PWM(Pin(config.PIN_BUZZER))
             self.feedback = Feedback(Pin(config.PIN_LED_GREEN, Pin.OUT), Pin(config.PIN_LED_RED, Pin.OUT),
                                      pwm, config.LED_ON_MS, config.BUZZER_OK, config.BUZZER_FAIL,
-                                     config.BUZZER_ACTIVE_HIGH)
+                                     config.BUZZER_ACTIVE_HIGH, getattr(config, "BUZZER_FULL", None))
         except Exception as e:
             log("feedback init failed:", e)
 
@@ -85,19 +93,36 @@ class App:
     # ------------------------------------------------------------------
     def on_result(self, result):
         log("result:", result)
+        now = time.ticks_ms()
+        try:
+            self.monitor.record(result, now)
+            self.autopilot.on_result(result, now)
+        except Exception as e:
+            log("monitor error:", e)
         if self.display is not None:
             try:
                 self.display.show_result(result, time.ticks_ms())
             except Exception as e:
                 log("display error:", e)
         if self.feedback is not None:
-            self.feedback.signal(result.get("ok", False))
+            self.feedback.signal(result.get("ok", False), bool(result.get("full")))
 
     async def rfid_task(self):
         while True:
             uid = self.rfid.poll()
             if uid is not None:
-                self.on_result(self.service.tap(uid))
+                now = time.ticks_ms()
+                params = self.enroll.take(now)
+                if params is not None:
+                    # 註冊模式：這張卡用來開新帳戶，不當成乘車刷卡
+                    result = self.service.enroll(uid, params[0], params[1])
+                    self.enroll.last_result = result
+                    self.enroll.forget_unknown()
+                else:
+                    result = self.service.tap(uid)
+                    if result.get("code") == "UNKNOWN_CARD":
+                        self.enroll.note_unknown(uid, now)
+                self.on_result(result)
             await asyncio.sleep_ms(config.RFID_POLL_MS)
 
     async def button_task(self):
@@ -113,18 +138,76 @@ class App:
     async def display_task(self):
         while True:
             try:
-                self.display.tick(time.ticks_ms(), self.service.status(), self.wifi_ip)
+                now = time.ticks_ms()
+                line = self.enroll.oled_line(now) or self.autopilot.oled_line(now)
+                self.display.tick(now, self.service.status(), self.wifi_ip, line)
             except Exception as e:
                 log("display error:", e)
             await asyncio.sleep_ms(100)
 
+    async def autopilot_task(self):
+        """自動行駛：停站倒數結束時推進一站（與按鈕呼叫同一個 advance_stop）。"""
+        while True:
+            try:
+                if self.autopilot.tick(time.ticks_ms(), self.service.status()):
+                    self.on_result(self.service.advance_stop())
+            except Exception as e:
+                log("autopilot error:", e)
+            await asyncio.sleep_ms(100)
+
+    async def _ensure_http(self):
+        if self._http_started:
+            return
+        try:
+            await self.start_http()
+            self._http_started = True
+        except Exception as e:  # 下一輪再試，不讓 Wi-Fi 監控協程結束
+            log("HTTP server start failed:", e)
+
+    async def _start_ap(self, network, sta=None):
+        """熱點備援：關掉 STA，改由 Pico 開 AP（維持到重開機）。"""
+        ap_ssid = getattr(secrets, "AP_SSID", "") or "BUS-R1"
+        ap_pw = getattr(secrets, "AP_PASSWORD", "")
+        if sta is not None:
+            try:
+                sta.disconnect()
+                sta.active(False)
+            except Exception:
+                pass
+        ap = network.WLAN(network.AP_IF)
+        try:
+            ap.config(essid=ap_ssid, password=ap_pw)
+        except Exception:
+            ap.config(ssid=ap_ssid, key=ap_pw)
+        ap.active(True)
+        waited = 0
+        while not ap.active() and waited < 5000:
+            await asyncio.sleep_ms(100)
+            waited += 100
+        ip = ap.ifconfig()[0]
+        self.wifi_ip = "AP " + ip
+        log("Wi-Fi fallback: own AP", ap_ssid, "IP:", ip)
+        while True:
+            await self._ensure_http()
+            if self._http_started:
+                return
+            await asyncio.sleep_ms(2000)
+
     async def wifi_task(self):
-        """非阻塞連線；失敗時定期重試，期間刷卡照常運作。"""
+        """非阻塞連線；失敗時定期重試，期間刷卡照常運作。
+        連不上熱點超過 AP_FALLBACK_AFTER_MS 且 secrets.py 有 AP_PASSWORD 時，改開自己的 AP。"""
+        from drivers.netpolicy import FallbackPolicy, ap_password_ok
         ssid = getattr(secrets, "WIFI_SSID", "") if secrets else ""
-        if not ssid:
+        ap_ok = ap_password_ok(getattr(secrets, "AP_PASSWORD", "") if secrets else "")
+        self._http_started = False
+        if not ssid and not ap_ok:
             log("Wi-Fi disabled: secrets.py missing or WIFI_SSID empty")
             return
         import network
+        if not ssid:
+            await self._start_ap(network)
+            return
+        policy = FallbackPolicy(getattr(config, "AP_FALLBACK_AFTER_MS", 30000), ap_ok)
         wlan = network.WLAN(network.STA_IF)
         wlan.active(True)
         server_started = False
@@ -144,17 +227,17 @@ class App:
                 while not wlan.isconnected() and waited < config.WIFI_RETRY_MS:
                     await asyncio.sleep_ms(250)
                     waited += 250
+            if policy.update(wlan.isconnected(), time.ticks_ms()):
+                await self._start_ap(network, wlan)
+                return
             if wlan.isconnected():
                 ip = wlan.ifconfig()[0]
                 if ip != self.wifi_ip:
                     self.wifi_ip = ip
                     log("Wi-Fi connected, IP:", ip)
                 if not server_started:
-                    try:
-                        await self.start_http()
-                        server_started = True
-                    except Exception as e:  # 下一輪再試，不讓 Wi-Fi 監控協程結束
-                        log("HTTP server start failed:", e)
+                    await self._ensure_http()
+                    server_started = self._http_started
             await asyncio.sleep_ms(2000)
 
     async def start_http(self):
@@ -162,7 +245,8 @@ class App:
         from web.server import HttpServer
         token = getattr(secrets, "ADMIN_TOKEN", "") if secrets else ""
         api = Api(self.service, token, "/web/static",
-                  config.API_TRANSACTIONS_DEFAULT, config.API_TRANSACTIONS_MAX)
+                  config.API_TRANSACTIONS_DEFAULT, config.API_TRANSACTIONS_MAX,
+                  self.monitor, time.ticks_ms, self.on_result, self.autopilot, self.enroll)
         server = HttpServer(api, config.HTTP_PORT, config.HTTP_MAX_REQUEST_BYTES,
                             config.HTTP_READ_TIMEOUT_MS, config.HTTP_MAX_CONNECTIONS)
         await server.start()
@@ -175,6 +259,7 @@ class App:
             asyncio.create_task(self.button_task())
         if self.display is not None:
             asyncio.create_task(self.display_task())
+        asyncio.create_task(self.autopilot_task())
         asyncio.create_task(self.wifi_task())
         while True:
             gc.collect()

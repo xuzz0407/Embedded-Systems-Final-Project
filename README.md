@@ -46,12 +46,12 @@ tests/
 
 | Q | 事項 | 決定 | 設定位置 |
 | --- | --- | --- | --- |
-| Q1 | 站點切換方式 | 實體按鈕（GP16）按一次推進一站（2026-12-08）；網頁推站屬擴充，未實作 | `PIN_BUTTON` |
+| Q1 | 站點切換方式 | 12-15 改為開機預設「自動行駛」：停站倒數、成功刷卡延長停站、倒數結束自動推進，終點不自動清車；按鈕＝立刻發車。站務頁可切回手動（按一次推一站）、暫停或網頁推站 | `PIN_BUTTON` |
 | Q3 | 票價 | 一般票與學生票各自獨立費率表；站差 1 收首段價，之後每站加價。一般票 15 / +5、學生票 12 / +4（學生票等於一般票 8 折，免取整）（2026-12-13） | `FARE_TABLE` |
 | Q4 | 餘額不足 | 允許負餘額：餘額不是負數就能上車，下車照扣、可扣成負數；餘額為負時拒絕上車，需先儲值（2026-12-08） | `ALLOW_NEGATIVE_BALANCE`、`MIN_BOARDING_BALANCE` |
 | Q6 | 終點站 | 停在終點，乘客可自己刷卡下車；終點再按按鈕＝全部下車：車上乘客一律以終點計費扣款（ALIGHT 交易標 `auto`），再開新一趟（回第一站、`run_id`+1）（2026-12-13） | — |
 | Q8 | 交易保留 | 最多 100 筆；超過時移除最舊並累計筆數，在 Dashboard 顯示提示。實機壓測 300 筆時每次存檔約 1.3 秒、100 筆約 0.36 秒，因此取 100（2026-12-13） | `MAX_TRANSACTIONS` |
-| Q9 | Wi-Fi | STA 模式連手機熱點（2026-12-13） | `secrets.py` |
+| Q9 | Wi-Fi | STA 模式連手機熱點（2026-12-13）；12-15 加熱點備援：連不上超過 30 秒且 `secrets.py` 有 `AP_PASSWORD` 時，Pico 自己開 AP（預設 `BUS-R1`，網址 `http://192.168.4.1/admin`），維持到重開機 | `secrets.py`、`AP_FALLBACK_AFTER_MS` |
 | Q10 | 管理操作限制 | 封閉內網 + 共用管理密碼（`X-Admin-Token` 標頭，不分大小寫）；未設密碼則停用管理功能（2026-12-13） | `secrets.ADMIN_TOKEN` |
 | Q11 | HTTP 實作 | 自寫 asyncio，不用第三方框架 | — |
 | Q12 | 驅動 | RC522、SH1106 皆自寫（支援 4/7/10 位元組 UID） | — |
@@ -105,7 +105,7 @@ micropython tests/host/run_mp.py      # MicroPython unix port（不需 pytest）
    cd firmware
    mpremote fs cp -r config.py main.py secrets.py core storage drivers web lib :
    ```
-4. 重新開機（`mpremote reset`）。OLED 待機畫面最後一行會顯示 IP，手機連同一個熱點後開 `http://<IP>/`（乘客頁）或 `http://<IP>/admin`（站務頁）。
+4. 重新開機（`mpremote reset`）。OLED 待機畫面最後一行會顯示 IP（若顯示 `AP 192.168.4.1`，表示已切到熱點備援，手機改連 `AP_SSID`），手機連同一個熱點後開 `http://<IP>/`（乘客頁）或 `http://<IP>/admin`（站務頁）。
 
 只改了少數檔案時，逐一上傳即可，例如 `mpremote fs cp firmware/core/transaction.py :core/transaction.py`。
 板子上已有 `secrets.py` 時不必重傳，避免覆蓋；要修改可先用 `mpremote fs cp :secrets.py firmware/secrets.py` 下載。
@@ -132,13 +132,30 @@ micropython tests/host/run_mp.py      # MicroPython unix port（不需 pytest）
 | Method | Path | 權限 | 說明 |
 | --- | --- | --- | --- |
 | GET | `/` | 公開 | 乘客頁：路線圖、票價、用卡號末 4 碼查餘額 |
-| GET | `/admin` | 頁面公開，資料需密碼 | 站務頁：全部乘客、交易紀錄、儲值 |
+| GET | `/admin` | 頁面公開，資料需密碼 | 站務頁：全部乘客、交易紀錄、儲值、營運統計（OD 矩陣、擁擠度、最近班次）、異常與提醒 |
 | GET | `/api/status` | 公開 | 路線、目前站點、趟次、車上人數、待結算人數、已移除交易筆數 |
 | GET | `/api/fares` | 公開 | 站點與費率表 |
 | GET | `/api/card?last4=XXXX` | 公開 | 以卡號末 4 碼查詢該卡餘額、狀態與最近 10 筆交易 |
 | GET | `/api/passengers` | `X-Admin-Token` | 帳戶、票種、餘額、乘車狀態（UID 只顯示末 4 碼） |
 | GET | `/api/transactions?limit=20` | `X-Admin-Token` | 最近交易，最新在前，最多 50 筆 |
 | POST | `/api/topup` | `X-Admin-Token` | 模擬儲值 |
+| GET | `/api/stats` | `X-Admin-Token` | 營運統計：起訖點矩陣（`od` 自己刷卡下車、`od_auto` 終點自動結算）、各站上下車人次、車資收入、趟數、尖峰載客、容量 |
+| POST | `/api/stats/reset` | `X-Admin-Token` | 營運統計歸零（餘額與交易紀錄不受影響） |
+| POST | `/api/enroll` | `X-Admin-Token` | 註冊新卡：`{"type", "balance"}` 開啟 30 秒註冊模式（下一張感應的卡開戶）；加 `"use_last_unknown": true` 直接註冊 60 秒內刷過的陌生卡 |
+| POST | `/api/enroll/cancel` | `X-Admin-Token` | 取消註冊模式 |
+| GET | `/api/corrections` | `X-Admin-Token` | 最近 10 筆終點自動結算的行程，含可更正的下車站與退款金額 |
+| POST | `/api/corrections` | `X-Admin-Token` | 漏刷更正：`{"trip_id", "stop_index"}`，改成實際下車站並退差額（`REFUND` 交易），每趟只能更正一次 |
+| POST | `/api/auto` | `X-Admin-Token` | 自動行駛切換：`{"mode": "auto"\|"manual"}` 或 `{"paused": true\|false}`；目前狀態在 `/api/status` 的 `auto` 欄位 |
+| POST | `/api/station/advance` | `X-Admin-Token` | 網頁推站，等同按一次實體按鈕（終點時＝終點清車）；可帶 `{"expect_index", "expect_run"}` 防止重送多推一站（不符回 409 `STALE_STATE`） |
+| GET | `/api/alerts` | `X-Admin-Token` | 異常與提醒：各結果代碼次數、最近 20 筆規則式提醒（只存 RAM，重開機清空） |
+| POST | `/api/alerts/clear` | `X-Admin-Token` | 清除提醒 |
+
+陌生卡第一次刷卡會自動開戶並上車（`AUTO_ENROLL_UNKNOWN`，一般票、初始餘額 `AUTO_ENROLL_BALANCE` = 0），
+開戶與上車在同一次存檔完成，失敗則整筆還原；終點站或帳戶數達 `MAX_PASSENGERS` 時不開戶。交易類型多兩種：`ENROLL`（金額＝初始餘額）、`REFUND`（漏刷更正退款，金額為正）。
+
+營運統計存在快照的 `stats` 欄位，大小只和站數有關，不隨交易筆數成長；和交易在同一次存檔內更新，存檔失敗時一起回滾。
+舊快照沒有 `stats` 時開機自動從 0 開始，不需要刪資料。擁擠度依 `BUS_CAPACITY`（目前 3）計算，只計已刷卡上車的人，
+滿載時 OLED 顯示 `BUS FULL`、紅綠燈同亮並播放另一種提示音，但不拒絕上車。
 
 儲值請求：
 
