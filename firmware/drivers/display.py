@@ -31,7 +31,26 @@ _TITLES = {
     "SAVE_FAILED": "SAVE FAILED",
     "ADVANCED": "NEXT STOP",
     "NEW_RUN": "NEW RUN",
+    "ENROLLED": "CARD ENROLLED",
+    "ENROLL_DUPLICATE": "ALREADY ENROLLED",
+    "PASSENGER_LIMIT": "CARD LIMIT",
 }
+
+LOAD_BAR_MAX = 5  # 載客長條最多幾格（16 字元限制）
+
+
+def load_line(on_board, capacity):
+    """擁擠度一行，例如 'LOAD 2/3 [##-]'；滿載時 'LOAD 3/3 FULL'；capacity <= 0 時回傳舊格式。"""
+    if not capacity or capacity <= 0:
+        return "ON BUS: %d" % on_board
+    head = "LOAD %d/%d " % (on_board, capacity)
+    if on_board >= capacity:
+        return head + "FULL"
+    width = min(capacity, LOAD_BAR_MAX, MAX_COLS - len(head) - 2)
+    if width <= 0:
+        return head.strip()
+    filled = (on_board * width + capacity - 1) // capacity  # 有人就至少一格
+    return head + "[" + "#" * filled + "-" * (width - filled) + "]"
 
 
 def _fit(s):
@@ -39,15 +58,15 @@ def _fit(s):
     return s[:MAX_COLS]
 
 
-def idle_lines(status, wifi_ip=None):
+def idle_lines(status, wifi_ip=None, auto_line=None):
     stops = status["stops"]
     lines = [
         "BUS " + status["route_id"] + "  RUN " + str(status["run_id"]),
-        "",
+        auto_line or "",
         "STOP: " + status["current_stop"],
         "(%d/%d)%s" % (status["current_stop_index"] + 1, len(stops),
                        " END" if status["is_terminal"] else ""),
-        "ON BUS: %d" % status["on_board_count"],
+        load_line(status["on_board_count"], status.get("capacity", 0)),
     ]
     if status.get("pending_count"):
         lines.append("PENDING: %d" % status["pending_count"])
@@ -70,6 +89,10 @@ def result_lines(result):
         lines.append("FARE: %d" % result["fare"])
     if result.get("balance") is not None:
         lines.append("BAL: %d" % result["balance"])
+    if result.get("enrolled"):
+        lines.append("NEW CARD")
+    if result.get("full"):
+        lines.append("BUS FULL %d/%d" % (result["load"], result["capacity"]))
     if code == "NEW_RUN" and result.get("auto_alighted"):
         lines.append("AUTO ALIGHT: %d" % result["auto_alighted"])
     return [_fit(x) for x in lines[:8]]
@@ -99,8 +122,8 @@ class Display:
         self.result_at = now_ms
         self._draw(result_lines(result))
 
-    def tick(self, now_ms, status, wifi_ip=None):
+    def tick(self, now_ms, status, wifi_ip=None, auto_line=None):
         if self.result is not None and ticks_diff(now_ms, self.result_at) < self.result_ms:
             return
         self.result = None
-        self._draw(idle_lines(status, wifi_ip))
+        self._draw(idle_lines(status, wifi_ip, auto_line))
