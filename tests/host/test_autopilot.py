@@ -119,3 +119,53 @@ def test_api_auto_switch_and_status():
     plain = Api(svc, TOKEN, "/web/static")
     assert "auto" not in json.loads(plain.handle("GET", "/api/status", {}, b"").body)
     assert plain.handle("POST", "/api/auto", ADMIN, b'{"mode":"auto"}').status == 404
+
+
+# --- 到站預估（依實際停站時間學習） ---------------------------------------------
+
+def test_eta_defaults_to_dwell():
+    svc, ap = make_service(), AutoPilot(dwell_ms=8000, enabled=True)
+    ap.tick(0, svc.status())
+    eta = ap.eta_ms(2000, 5)
+    assert eta == [None, 6000, 14000, 22000, 30000]
+
+
+def test_eta_learns_busy_stop():
+    svc, ap = make_service(), AutoPilot(dwell_ms=8000, extend_ms=3000, max_dwell_ms=20000, enabled=True)
+    ap.tick(0, svc.status())                       # A 站
+    assert run(ap, svc, 0, 8000) == 1              # A 停 8 秒（第一站不學：模式剛開始前就在這站）
+    ap.tick(8000, svc.status())                    # 到 B（main 每 100 ms tick 一次）
+    assert ap.learned == {}
+    # B 站：兩人上車，延長到 14 秒
+    ap.on_result(svc.tap(UID1), 8500)
+    ap.on_result(svc.tap(UID2), 9000)
+    assert run(ap, svc, 8100, 22000) == 1
+    ap.tick(22000, svc.status())
+    assert ap.learned[1] == 14000 and ap.samples[1] == 1
+    assert ap.expected_dwell(1) == 14000 and ap.expected_dwell(2) == 8000
+
+
+def test_eta_ema_and_no_learning_when_paused_or_manual():
+    ap = AutoPilot(dwell_ms=8000, enabled=True, ema_alpha=0.5)
+    ap._learn(2, 8000)
+    ap._learn(2, 16000)
+    assert ap.learned[2] == 12000
+    svc = make_service()
+    ap2 = AutoPilot(dwell_ms=8000, enabled=True)
+    ap2.tick(0, svc.status())
+    svc.advance_stop()
+    ap2.tick(100, svc.status())                    # 到 B（A 是開始前就在，不學）
+    ap2.set_paused(True, 200)
+    svc.advance_stop()
+    ap2.tick(5000, svc.status())                   # 暫停期間手動推站：不學
+    assert ap2.learned == {}
+    assert ap2.eta_ms(5000, 5) is None             # 暫停時不提供預估
+
+
+def test_eta_in_status_api():
+    svc, ap = make_service(), AutoPilot(dwell_ms=8000, enabled=True)
+    ap.tick(0, svc.status())
+    api = Api(svc, TOKEN, "/web/static", clock=lambda: 1000, autopilot=ap)
+    st = json.loads(api.handle("GET", "/api/status", {}, b"").body)
+    assert st["auto"]["eta_ms"] == [None, 7000, 15000, 23000, 31000]
+    assert st["auto"]["learned_ms"] == [None] * 5

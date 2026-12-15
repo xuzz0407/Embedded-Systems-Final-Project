@@ -103,7 +103,7 @@ class Api:
                 return _error(405, "METHOD_NOT_ALLOWED")
             st = self.service.status()
             if self.autopilot is not None:
-                st["auto"] = self.autopilot.view(self.clock())
+                st["auto"] = self.autopilot.view(self.clock(), len(st["stops"]))
             if self.enroll is not None:
                 st["enroll"] = self.enroll.view(self.clock())
             return _json(200, st)

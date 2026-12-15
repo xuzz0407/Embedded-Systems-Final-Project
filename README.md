@@ -51,7 +51,7 @@ tests/
 | Q4 | 餘額不足 | 允許負餘額：餘額不是負數就能上車，下車照扣、可扣成負數；餘額為負時拒絕上車，需先儲值（2026-12-08） | `ALLOW_NEGATIVE_BALANCE`、`MIN_BOARDING_BALANCE` |
 | Q6 | 終點站 | 停在終點，乘客可自己刷卡下車；終點再按按鈕＝全部下車：車上乘客一律以終點計費扣款（ALIGHT 交易標 `auto`），再開新一趟（回第一站、`run_id`+1）（2026-12-13） | — |
 | Q8 | 交易保留 | 最多 100 筆；超過時移除最舊並累計筆數，在 Dashboard 顯示提示。實機壓測 300 筆時每次存檔約 1.3 秒、100 筆約 0.36 秒，因此取 100（2026-12-13） | `MAX_TRANSACTIONS` |
-| Q9 | Wi-Fi | STA 模式連手機熱點（2026-12-13） | `secrets.py` |
+| Q9 | Wi-Fi | STA 模式連手機熱點（2026-12-13）；12-15 加熱點備援：連不上超過 30 秒且 `secrets.py` 有 `AP_PASSWORD` 時，Pico 自己開 AP（預設 `BUS-R1`，網址 `http://192.168.4.1/admin`），維持到重開機 | `secrets.py`、`AP_FALLBACK_AFTER_MS` |
 | Q10 | 管理操作限制 | 封閉內網 + 共用管理密碼（`X-Admin-Token` 標頭，不分大小寫）；未設密碼則停用管理功能（2026-12-13） | `secrets.ADMIN_TOKEN` |
 | Q11 | HTTP 實作 | 自寫 asyncio，不用第三方框架 | — |
 | Q12 | 驅動 | RC522、SH1106 皆自寫（支援 4/7/10 位元組 UID） | — |
@@ -105,7 +105,7 @@ micropython tests/host/run_mp.py      # MicroPython unix port（不需 pytest）
    cd firmware
    mpremote fs cp -r config.py main.py secrets.py core storage drivers web lib :
    ```
-4. 重新開機（`mpremote reset`）。OLED 待機畫面最後一行會顯示 IP，手機連同一個熱點後開 `http://<IP>/`（乘客頁）或 `http://<IP>/admin`（站務頁）。
+4. 重新開機（`mpremote reset`）。OLED 待機畫面最後一行會顯示 IP（若顯示 `AP 192.168.4.1`，表示已切到熱點備援，手機改連 `AP_SSID`），手機連同一個熱點後開 `http://<IP>/`（乘客頁）或 `http://<IP>/admin`（站務頁）。
 
 只改了少數檔案時，逐一上傳即可，例如 `mpremote fs cp firmware/core/transaction.py :core/transaction.py`。
 板子上已有 `secrets.py` 時不必重傳，避免覆蓋；要修改可先用 `mpremote fs cp :secrets.py firmware/secrets.py` 下載。

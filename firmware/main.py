@@ -155,13 +155,59 @@ class App:
                 log("autopilot error:", e)
             await asyncio.sleep_ms(100)
 
+    async def _ensure_http(self):
+        if self._http_started:
+            return
+        try:
+            await self.start_http()
+            self._http_started = True
+        except Exception as e:  # 下一輪再試，不讓 Wi-Fi 監控協程結束
+            log("HTTP server start failed:", e)
+
+    async def _start_ap(self, network, sta=None):
+        """熱點備援：關掉 STA，改由 Pico 開 AP（維持到重開機）。"""
+        ap_ssid = getattr(secrets, "AP_SSID", "") or "BUS-R1"
+        ap_pw = getattr(secrets, "AP_PASSWORD", "")
+        if sta is not None:
+            try:
+                sta.disconnect()
+                sta.active(False)
+            except Exception:
+                pass
+        ap = network.WLAN(network.AP_IF)
+        try:
+            ap.config(essid=ap_ssid, password=ap_pw)
+        except Exception:
+            ap.config(ssid=ap_ssid, key=ap_pw)
+        ap.active(True)
+        waited = 0
+        while not ap.active() and waited < 5000:
+            await asyncio.sleep_ms(100)
+            waited += 100
+        ip = ap.ifconfig()[0]
+        self.wifi_ip = "AP " + ip
+        log("Wi-Fi fallback: own AP", ap_ssid, "IP:", ip)
+        while True:
+            await self._ensure_http()
+            if self._http_started:
+                return
+            await asyncio.sleep_ms(2000)
+
     async def wifi_task(self):
-        """非阻塞連線；失敗時定期重試，期間刷卡照常運作。"""
+        """非阻塞連線；失敗時定期重試，期間刷卡照常運作。
+        連不上熱點超過 AP_FALLBACK_AFTER_MS 且 secrets.py 有 AP_PASSWORD 時，改開自己的 AP。"""
+        from drivers.netpolicy import FallbackPolicy, ap_password_ok
         ssid = getattr(secrets, "WIFI_SSID", "") if secrets else ""
-        if not ssid:
+        ap_ok = ap_password_ok(getattr(secrets, "AP_PASSWORD", "") if secrets else "")
+        self._http_started = False
+        if not ssid and not ap_ok:
             log("Wi-Fi disabled: secrets.py missing or WIFI_SSID empty")
             return
         import network
+        if not ssid:
+            await self._start_ap(network)
+            return
+        policy = FallbackPolicy(getattr(config, "AP_FALLBACK_AFTER_MS", 30000), ap_ok)
         wlan = network.WLAN(network.STA_IF)
         wlan.active(True)
         server_started = False
@@ -181,17 +227,17 @@ class App:
                 while not wlan.isconnected() and waited < config.WIFI_RETRY_MS:
                     await asyncio.sleep_ms(250)
                     waited += 250
+            if policy.update(wlan.isconnected(), time.ticks_ms()):
+                await self._start_ap(network, wlan)
+                return
             if wlan.isconnected():
                 ip = wlan.ifconfig()[0]
                 if ip != self.wifi_ip:
                     self.wifi_ip = ip
                     log("Wi-Fi connected, IP:", ip)
                 if not server_started:
-                    try:
-                        await self.start_http()
-                        server_started = True
-                    except Exception as e:  # 下一輪再試，不讓 Wi-Fi 監控協程結束
-                        log("HTTP server start failed:", e)
+                    await self._ensure_http()
+                    server_started = self._http_started
             await asyncio.sleep_ms(2000)
 
     async def start_http(self):
