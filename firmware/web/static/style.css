@@ -332,3 +332,6 @@ button.link { background: none; border: 0; padding: 0; margin-top: 10px; color: 
 #fix-msg.ok { color: var(--plus); }
 #fix-msg.bad { color: var(--minus); }
 .tx .type.REFUND { color: var(--plus); }
+
+/* ---- 到站預估（管理頁路線圖） ---- */
+.stop .eta { display: block; font-size: .72rem; color: var(--line); font-weight: 700; margin-top: 2px; }

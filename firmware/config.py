@@ -155,6 +155,7 @@ BUTTON_POLL_MS = 10
 # ---------------------------------------------------------------------------
 # [定案 2026-12-13] STA 模式：展示時連手機熱點（12-08 實測成功）。帳密在 secrets.py（不進版控）。
 WIFI_RETRY_MS = 10_000      # 連線失敗後多久重試；連線過程不阻塞刷卡
+AP_FALLBACK_AFTER_MS = 30_000  # 熱點連不上多久後改由 Pico 自己開 AP（需在 secrets.py 設 AP_PASSWORD）
 HTTP_PORT = 80
 HTTP_MAX_REQUEST_BYTES = 2048   # [暫定] 單一請求大小上限
 HTTP_READ_TIMEOUT_MS = 3000     # [暫定] 讀取逾時

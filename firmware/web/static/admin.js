@@ -150,6 +150,7 @@ async function refresh() {
     renderLoad(onBus, s.capacity);
     lastStatus = s;
     renderAuto(s);
+    renderEta(s);
     renderEnroll(s.enroll);
     const adv = $("advance");
     const autoOn = s.auto && s.auto.mode === "auto";
@@ -236,6 +237,25 @@ async function postAuto(payload) {
 $("auto-toggle").addEventListener("click", () =>
   postAuto({ mode: autoView && autoView.mode === "auto" ? "manual" : "auto" }));
 $("auto-pause").addEventListener("click", () => postAuto({ paused: !(autoView && autoView.paused) }));
+
+// 到站預估：依各站學到的平均停站時間推算，標在路線圖的站名下方
+function fmtSec(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return s < 60 ? s + " 秒" : Math.floor(s / 60) + " 分 " + (s % 60) + " 秒";
+}
+
+function renderEta(s) {
+  const eta = s.auto && s.auto.eta_ms;
+  const learned = s.auto && s.auto.learned_ms;
+  document.querySelectorAll("#stops .stop").forEach((li, i) => {
+    let tag = li.querySelector(".eta");
+    const ms = eta ? eta[i] : null;
+    if (ms === null || ms === undefined) { if (tag) tag.remove(); return; }
+    if (!tag) { tag = el("span", null, "eta"); li.append(tag); }
+    tag.textContent = "約 " + fmtSec(ms);
+    tag.title = learned && learned[i] !== null ? "這一站平均停 " + fmtSec(learned[i]) + "（依實際停站時間學習）" : "尚未學習，使用預設停站時間";
+  });
+}
 
 // --- 網頁推站（和實體按鈕同一套規則） -------------------------------------
 $("advance").addEventListener("click", async () => {
