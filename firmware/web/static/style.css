@@ -316,3 +316,19 @@ button.link { background: none; border: 0; padding: 0; margin-top: 10px; color: 
 #en-msg.ok { color: var(--plus); }
 #en-msg.bad { color: var(--minus); }
 .tx .type.ENROLL { color: var(--plus); }
+
+/* ---- 漏刷卡更正（管理頁） ---- */
+.fix { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.fix li { background: var(--surface); border: 1px solid var(--rule); border-left: 5px solid var(--bus); border-radius: 10px; padding: 10px 14px; }
+.fix li.done { border-left-color: var(--plus); }
+.fix li.empty { color: var(--muted); border-left-color: var(--rule); }
+.fix-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.fix-head span { color: var(--muted); font-size: .9rem; }
+.fix-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.fix-row select { flex: 1 1 260px; width: auto; }
+.fix-row .primary { margin-top: 0; padding: 8px 16px; }
+.fix-done { margin: 6px 0 0; color: var(--plus); font-size: .9rem; }
+#fix-msg { margin: 8px 0 0; min-height: 1.2em; }
+#fix-msg.ok { color: var(--plus); }
+#fix-msg.bad { color: var(--minus); }
+.tx .type.REFUND { color: var(--plus); }

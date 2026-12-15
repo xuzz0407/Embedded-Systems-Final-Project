@@ -17,6 +17,10 @@ const ERROR_LABEL = {
   PASSENGER_LIMIT: "帳戶數已達上限",
   NO_RECENT_UNKNOWN: "找不到 60 秒內刷過的陌生卡，請改用感應註冊",
   ENROLL_NOT_AVAILABLE: "裝置不支援註冊",
+  TRIP_NOT_FOUND: "找不到這筆行程（可能已超過保留筆數）",
+  ALREADY_CORRECTED: "這一趟已經更正過了",
+  INVALID_STOP: "下車站不正確",
+  NO_REFUND: "這個下車站不需要退款",
 };
 
 let token = sessionStorage.getItem(TOKEN_KEY);
@@ -170,6 +174,7 @@ async function refresh() {
     if (statsDirty || statsSeq !== s.last_sequence) {
       // 和上面三個請求錯開，避免同時佔用太多 Pico 連線
       renderStats(await getJson("/api/stats", h));
+      renderFix((await getJson("/api/corrections", h)).trips);
       statsSeq = s.last_sequence;
       statsDirty = false;
     }
@@ -398,6 +403,7 @@ function alertText(a) {
     case "AUTO_ALIGHT": return a.passenger_id + " 沒有刷卡下車，終點自動結算 " + a.fare + " 元，餘額 " + money(a.balance) + " 元";
     case "AUTO_ENROLLED": return "新卡 ****" + a.uid_last4 + " 第一次搭乘，自動開戶為 " + a.passenger_id + "（" + (TYPE_LABEL[a.passenger_type] || a.passenger_type) + "票，餘額 " + money(a.balance) + " 元）並" + at + "上車" + (a.last4_conflict ? "。注意：末 4 碼和其他卡相同，乘客頁無法查詢" : "");
     case "ENROLLED": return "新卡 ****" + a.uid_last4 + " 已註冊為 " + a.passenger_id + "（" + (TYPE_LABEL[a.passenger_type] || a.passenger_type) + "票，餘額 " + a.balance + " 元）" + (a.last4_conflict ? "。注意：卡號末 4 碼和其他卡相同，乘客頁無法查詢" : "");
+    case "REFUNDED": return a.passenger_id + " 更正為在 " + a.stop + " 站下車，車資 " + a.old_fare + " → " + a.fare + " 元，退回 " + a.refund + " 元，餘額 " + money(a.balance) + " 元";
     case "ENROLL_DUPLICATE": return "卡片 ****" + a.uid_last4 + " 已經是 " + a.passenger_id + "，不用重複註冊";
     case "SAVE_FAILED": return "存檔失敗，交易未完成" + (a.error ? "（" + a.error + "）" : "");
     default: return a.kind + (a.passenger_id ? " " + a.passenger_id : "");
@@ -428,6 +434,12 @@ function renderAlerts(d) {
         });
         li.append(b);
       }
+      if (a.kind === "AUTO_ALIGHT") {
+        const b = el("button", "更正下車站", "ghost-btn");
+        b.type = "button";
+        b.addEventListener("click", () => $("h-fix").scrollIntoView({ behavior: "smooth", block: "start" }));
+        li.append(b);
+      }
       const lu = lastStatus && lastStatus.enroll && lastStatus.enroll.last_unknown_last4;
       if ((a.kind === "UNKNOWN_CARD" || a.kind === "UNKNOWN_REPEAT") && lu && lu === a.uid_last4 && a.id === firstUnknownId(d.alerts)) {
         const b = el("button", "註冊這張卡", "ghost-btn");
@@ -445,6 +457,68 @@ function renderAlerts(d) {
 function firstUnknownId(list) {
   const u = list.find((x) => x.kind === "UNKNOWN_CARD" || x.kind === "UNKNOWN_REPEAT");
   return u ? u.id : null;
+}
+
+// --- 漏刷卡更正 -------------------------------------------------------------
+function renderFix(trips) {
+  if (!trips.length) {
+    $("fix").replaceChildren(el("li", "目前沒有終點自動結算的行程。", "empty"));
+    return;
+  }
+  $("fix").replaceChildren(...trips.map((t) => {
+    const li = el("li", null, t.corrected ? "done" : "");
+    const head = el("div", null, "fix-head");
+    head.append(el("b", t.passenger_id), el("span", (TYPE_LABEL[t.type] || t.type) + "票　第 " + t.run_id + " 趟"),
+      el("span", t.boarding_stop + " → " + t.alighting_stop + "（終點自動結算 " + t.fare + " 元）"));
+    li.append(head);
+    if (t.corrected) {
+      const stop = t.options.find((o) => o.stop_index === t.corrected_index);
+      li.append(el("p", "已更正為在 " + (stop ? stop.stop : t.corrected_index) + " 站下車，退回 " + t.refund + " 元", "fix-done"));
+      return li;
+    }
+    if (!t.options.length) {
+      li.append(el("p", "上車站的下一站就是終點，不需要更正", "fix-done"));
+      return li;
+    }
+    const row = el("div", null, "fix-row");
+    const sel = el("select");
+    sel.setAttribute("aria-label", t.passenger_id + " 實際下車站");
+    t.options.forEach((o) => {
+      const opt = el("option", "實際在 " + o.stop + " 站下車（" + o.fare + " 元，退 " + o.refund + " 元）");
+      opt.value = o.stop_index;
+      sel.append(opt);
+    });
+    const btn = el("button", "更正並退款", "primary");
+    btn.type = "button";
+    btn.addEventListener("click", () => correctTrip(t, Number(sel.value), btn));
+    row.append(sel, btn);
+    li.append(row);
+    return li;
+  }));
+}
+
+async function correctTrip(t, stopIndex, btn) {
+  const o = t.options.find((x) => x.stop_index === stopIndex);
+  if (!confirm(t.passenger_id + " 更正為在 " + o.stop + " 站下車，退回 " + o.refund + " 元？每一趟只能更正一次。")) return;
+  btn.disabled = true;
+  const m = $("fix-msg");
+  try {
+    const r = await fetch("/api/corrections", {
+      method: "POST",
+      headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
+      body: JSON.stringify({ trip_id: t.trip_id, stop_index: stopIndex }),
+    });
+    if (r.status === 401) { showLogin(ERROR_LABEL.UNAUTHORIZED); return; }
+    const d = await r.json();
+    m.textContent = d.ok ? d.passenger_id + " 已退回 " + d.refund + " 元，餘額 " + money(d.balance) + " 元"
+      : (ERROR_LABEL[d.code] || ("更正失敗：" + d.code));
+    m.className = d.ok ? "ok" : "bad";
+  } catch (e) {
+    m.textContent = "網路中斷，請等畫面更新後確認是否已退款（同一趟不會重複退）。";
+    m.className = "bad";
+  }
+  statsDirty = true;
+  refresh();
 }
 
 // --- 註冊新卡 ---------------------------------------------------------------
