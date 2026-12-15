@@ -40,7 +40,10 @@ class App:
         self.enroll = Enrollment(getattr(config, "ENROLL_TIMEOUT_MS", 30000))
         self.autopilot = AutoPilot(getattr(config, "AUTO_DWELL_MS", 8000), getattr(config, "AUTO_EXTEND_MS", 3000),
                                    getattr(config, "AUTO_MAX_DWELL_MS", 20000),
-                                   enabled=getattr(config, "AUTO_MODE_DEFAULT", False))
+                                   enabled=getattr(config, "AUTO_MODE_DEFAULT", False),
+                                   predict_ms_per_person=getattr(config, "AUTO_PREDICT_MS_PER_PERSON", 0))
+        self._fc_key = None     # 下一站預測的快取鍵（站點或交易序號改變才重算）
+        self._fc_line = ""
         log("state loaded from:", repo.last_load_source or "seed (new)")
         self.rfid = None
         self.display = None
@@ -140,16 +143,28 @@ class App:
             try:
                 now = time.ticks_ms()
                 line = self.enroll.oled_line(now) or self.autopilot.oled_line(now)
-                self.display.tick(now, self.service.status(), self.wifi_ip, line)
+                status = self.service.status()
+                self.display.tick(now, status, self.wifi_ip, line, self._forecast_line(status))
             except Exception as e:
                 log("display error:", e)
             await asyncio.sleep_ms(100)
+
+    def _forecast_line(self, status):
+        """OLED 的下一站預測（例如 NEXT C OFF2 ON1）；只在站點或交易改變時重算。"""
+        key = (status["run_id"], status["current_stop_index"], status["last_sequence"])
+        if key != self._fc_key:
+            self._fc_key = key
+            from core import forecast
+            p = self.service.forecast_next()
+            nxt = status["current_stop_index"] + 1
+            self._fc_line = forecast.oled_line(status["stops"][nxt], p) if p else ""
+        return self._fc_line
 
     async def autopilot_task(self):
         """自動行駛：停站倒數結束時推進一站（與按鈕呼叫同一個 advance_stop）。"""
         while True:
             try:
-                if self.autopilot.tick(time.ticks_ms(), self.service.status()):
+                if self.autopilot.tick(time.ticks_ms(), self.service.status(), self.service.forecast):
                     self.on_result(self.service.advance_stop())
             except Exception as e:
                 log("autopilot error:", e)

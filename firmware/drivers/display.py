@@ -58,7 +58,7 @@ def _fit(s):
     return s[:MAX_COLS]
 
 
-def idle_lines(status, wifi_ip=None, auto_line=None):
+def idle_lines(status, wifi_ip=None, auto_line=None, forecast_line=None):
     stops = status["stops"]
     lines = [
         "BUS " + status["route_id"] + "  RUN " + str(status["run_id"]),
@@ -70,7 +70,7 @@ def idle_lines(status, wifi_ip=None, auto_line=None):
     ]
     if status.get("pending_count"):
         lines.append("PENDING: %d" % status["pending_count"])
-    lines.append("")
+    lines.append(forecast_line or "")
     lines.append(wifi_ip if wifi_ip else "WIFI: --")
     return [_fit(x) for x in lines[:8]]
 
@@ -122,8 +122,8 @@ class Display:
         self.result_at = now_ms
         self._draw(result_lines(result))
 
-    def tick(self, now_ms, status, wifi_ip=None, auto_line=None):
+    def tick(self, now_ms, status, wifi_ip=None, auto_line=None, forecast_line=None):
         if self.result is not None and ticks_diff(now_ms, self.result_at) < self.result_ms:
             return
         self.result = None
-        self._draw(idle_lines(status, wifi_ip, auto_line))
+        self._draw(idle_lines(status, wifi_ip, auto_line, forecast_line))

@@ -151,6 +151,7 @@ async function refresh() {
     lastStatus = s;
     renderAuto(s);
     renderEta(s);
+    renderForecast(s);
     renderEnroll(s.enroll);
     const adv = $("advance");
     const autoOn = s.auto && s.auto.mode === "auto";
@@ -215,6 +216,7 @@ function tickAuto() {
   else {
     const sec = Math.max(0, Math.ceil((autoDeadline - Date.now()) / 1000));
     text = sec + " 秒後自動發車";
+    if (a.predict_extra_ms > 0) text += "（依預測多停 " + fmtSec(a.predict_extra_ms) + "）";
     if (a.extensions) text += "（有人上下車，已延長 " + a.extensions + " 次）";
   }
   info.textContent = text;
@@ -255,6 +257,23 @@ function renderEta(s) {
     tag.textContent = "約 " + fmtSec(ms);
     tag.title = learned && learned[i] !== null ? "這一站平均停 " + fmtSec(learned[i]) + "（依實際停站時間學習）" : "尚未學習，使用預設停站時間";
   });
+}
+
+// 統計預測停站：依起訖點統計預測下一站上下車人數
+function fmtPeople(x) {
+  return (Math.round(x * 10) / 10).toFixed(1) + " 人";
+}
+
+function renderForecast(s) {
+  const box = $("forecast");
+  const f = s.forecast_next;
+  if (!f) { box.hidden = true; return; }
+  box.hidden = false;
+  let text = "下一站 " + s.stops[f.stop_index] + " 預測：下車約 " + fmtPeople(f.alight) + "、上車約 " + fmtPeople(f.board);
+  if (f.runs === 0) text += "（還沒有跑完的班次，上車無法預測）";
+  else if (f.prior) text += "（部分乘客的上車站還沒有資料，下車用平均估計）";
+  else text += "（依累計 " + f.runs + " 趟統計）";
+  box.textContent = text;
 }
 
 // --- 網頁推站（和實體按鈕同一套規則） -------------------------------------
