@@ -24,6 +24,7 @@ TX_BOARD = "BOARD"
 TX_ALIGHT = "ALIGHT"
 TX_FARE = "FARE"
 TX_TOPUP = "TOPUP"
+TX_ENROLL = "ENROLL"   # 現場註冊新卡；amount＝初始餘額
 
 # 營運統計（OD 矩陣、各站上下車、車資收入）。大小只和站數有關，不隨交易筆數成長。
 # 舊快照沒有 stats 欄位時開機自動補成 0；快照版本不升級，舊資料不必刪除。
@@ -118,6 +119,10 @@ class TicketingService:
         self.max_transactions = _get(settings, "MAX_TRANSACTIONS", 300)
         self.max_request_ids = _get(settings, "MAX_REQUEST_IDS", 100)
         self.capacity = _get(settings, "BUS_CAPACITY", 0) or 0  # 0 = 不顯示擁擠度
+        self.max_passengers = _get(settings, "MAX_PASSENGERS", 10)
+        self.auto_enroll = _get(settings, "AUTO_ENROLL_UNKNOWN", False)
+        self.auto_enroll_type = _get(settings, "AUTO_ENROLL_TYPE", "regular")
+        self.auto_enroll_balance = _get(settings, "AUTO_ENROLL_BALANCE", 0)
 
         loaded = repository.load()
         if loaded is not None:
@@ -241,6 +246,8 @@ class TicketingService:
         route = st["route"]
         stop = station_mod.current_stop(route)
         if p is None:
+            if self.auto_enroll:
+                return self._tap_new_card(uid, stop)
             return _result(False, "UNKNOWN_CARD", stop=stop, uid_last4=uid[-4:])
 
         pid = p["id"]
@@ -253,6 +260,45 @@ class TicketingService:
         if state == trip_mod.ON_BUS:
             return self._alight(p, base)
         return self._retry_pending(p, base)
+
+    def _new_pid(self):
+        n = 0
+        for pid in self.state["passengers"]:
+            if pid[:1] == "P" and pid[1:].isdigit() and int(pid[1:]) > n:
+                n = int(pid[1:])
+        return "P%03d" % (n + 1)
+
+    def _tap_new_card(self, uid, stop):
+        """未登錄卡第一次刷卡：自動開戶並上車（AUTO_ENROLL_UNKNOWN）。
+        開戶與上車一起存檔；任一步失敗就整筆還原，不留下空帳戶。"""
+        st = self.state
+        reason = None
+        if station_mod.is_terminal(st["route"]):
+            reason = "NO_FURTHER_STOPS"
+        elif len(st["passengers"]) >= self.max_passengers:
+            reason = "PASSENGER_LIMIT"
+        elif self.check_enroll_params(self.auto_enroll_type, self.auto_enroll_balance):
+            reason = "INVALID_CONFIG"
+        if reason:
+            return _result(False, "UNKNOWN_CARD", stop=stop, uid_last4=uid[-4:], reason=reason)
+
+        outer = self._backup()
+        pid = self._new_pid()
+        conflict = False
+        for q in st["passengers"].values():
+            if q["uid"][-4:] == uid[-4:]:
+                conflict = True
+        p = {"id": pid, "uid": uid, "type": self.auto_enroll_type, "balance": self.auto_enroll_balance}
+        st["passengers"][pid] = p
+        self._add_tx(TX_ENROLL, pid, None, p["balance"], p["balance"], stop)
+        base = {"passenger_id": pid, "passenger_type": p["type"], "stop": stop, "uid_last4": uid[-4:],
+                "enrolled": True, "last4_conflict": conflict}
+        r = self._board(p, base)
+        if not r["ok"]:
+            self.state = outer
+            if r["code"] != "SAVE_FAILED":
+                r = _result(False, "UNKNOWN_CARD", stop=stop, uid_last4=uid[-4:], reason=r["code"])
+        return r
 
     def _board(self, p, base):
         st = self.state
@@ -442,6 +488,50 @@ class TicketingService:
                 old = order.pop(0)
                 st["request_results"].pop(old, None)
             return result
+
+        return self._apply(mutate)
+
+    # ------------------------------------------------------------------
+    # 現場註冊新卡（I07）
+    # ------------------------------------------------------------------
+    def check_enroll_params(self, ptype, balance):
+        """回傳錯誤代碼，參數正確則回傳 None。"""
+        if ptype not in passenger_mod.PASSENGER_TYPES or ptype not in self.fare_table:
+            return "INVALID_TYPE"
+        if not _is_int(balance) or balance < 0 or balance > self.max_topup:
+            return "INVALID_AMOUNT"
+        return None
+
+    def enroll(self, raw_uid, ptype, balance):
+        """建立新帳戶。卡片已登錄則回傳 ENROLL_DUPLICATE，不做任何修改。"""
+        st = self.state
+        try:
+            uid = passenger_mod.normalize_uid(raw_uid)
+        except ValueError:
+            return _result(False, "INVALID_UID")
+        stop = station_mod.current_stop(st["route"])
+        existing = passenger_mod.find_by_uid(st["passengers"], uid)
+        if existing is not None:
+            return _result(False, "ENROLL_DUPLICATE", passenger_id=existing["id"],
+                           passenger_type=existing["type"], uid_last4=uid[-4:], stop=stop)
+        err = self.check_enroll_params(ptype, balance)
+        if err:
+            return _result(False, err, max_amount=self.max_topup)
+        if len(st["passengers"]) >= self.max_passengers:
+            return _result(False, "PASSENGER_LIMIT", max_passengers=self.max_passengers)
+
+        pid = self._new_pid()
+        conflict = False
+        for p in st["passengers"].values():
+            if p["uid"][-4:] == uid[-4:]:
+                conflict = True  # 末 4 碼相同：乘客頁無法用末 4 碼查詢（會回 404）
+
+        def mutate():
+            st["passengers"][pid] = {"id": pid, "uid": uid, "type": ptype, "balance": balance}
+            tx = self._add_tx(TX_ENROLL, pid, None, balance, balance, stop)
+            return _result(True, "ENROLLED", passenger_id=pid, passenger_type=ptype,
+                           uid_last4=uid[-4:], balance=balance, stop=stop,
+                           transaction_id=tx["transaction_id"], last4_conflict=conflict)
 
         return self._apply(mutate)
 

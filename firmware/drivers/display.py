@@ -31,6 +31,9 @@ _TITLES = {
     "SAVE_FAILED": "SAVE FAILED",
     "ADVANCED": "NEXT STOP",
     "NEW_RUN": "NEW RUN",
+    "ENROLLED": "CARD ENROLLED",
+    "ENROLL_DUPLICATE": "ALREADY ENROLLED",
+    "PASSENGER_LIMIT": "CARD LIMIT",
 }
 
 LOAD_BAR_MAX = 5  # 載客長條最多幾格（16 字元限制）
@@ -86,6 +89,8 @@ def result_lines(result):
         lines.append("FARE: %d" % result["fare"])
     if result.get("balance") is not None:
         lines.append("BAL: %d" % result["balance"])
+    if result.get("enrolled"):
+        lines.append("NEW CARD")
     if result.get("full"):
         lines.append("BUS FULL %d/%d" % (result["load"], result["capacity"]))
     if code == "NEW_RUN" and result.get("auto_alighted"):

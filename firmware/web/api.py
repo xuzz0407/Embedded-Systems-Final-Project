@@ -26,6 +26,9 @@ _ERROR_STATUS = {
     "REQUEST_ID_CONFLICT": 409,
     "SAVE_FAILED": 500,
     "STALE_STATE": 409,
+    "ENROLL_DUPLICATE": 409,
+    "PASSENGER_LIMIT": 409,
+    "NO_RECENT_UNKNOWN": 404,
 }
 
 
@@ -65,12 +68,13 @@ def parse_query(qs):
 
 class Api:
     def __init__(self, service, admin_token, static_dir, tx_default=20, tx_max=50,
-                 monitor=None, clock=None, on_result=None, autopilot=None):
+                 monitor=None, clock=None, on_result=None, autopilot=None, enroll=None):
         """monitor：core.monitor.Monitor 或 None；clock：回傳毫秒的函式（time.ticks_ms）。
         on_result：網頁推站後呼叫，讓 OLED、LED、蜂鳴器與異常提醒和實體按鈕一致（main.App.on_result）。"""
         self.service = service
         self.on_result = on_result
         self.autopilot = autopilot  # core.autopilot.AutoPilot 或 None
+        self.enroll = enroll        # core.enroll.Enrollment 或 None
         self.monitor = monitor
         self.clock = clock or (lambda: 0)
         self.admin_token = admin_token or ""
@@ -98,6 +102,8 @@ class Api:
             st = self.service.status()
             if self.autopilot is not None:
                 st["auto"] = self.autopilot.view(self.clock())
+            if self.enroll is not None:
+                st["enroll"] = self.enroll.view(self.clock())
             return _json(200, st)
 
         # --- 公開（乘客頁） ---
@@ -176,6 +182,24 @@ class Api:
                 self.monitor.clear()
             return _json(200, {"ok": True, "code": "ALERTS_CLEARED"})
 
+        if path == "/api/enroll":
+            if method != "POST":
+                return _error(405, "METHOD_NOT_ALLOWED")
+            denied = self._check_admin(headers)
+            if denied:
+                return denied
+            return self._enroll(body)
+
+        if path == "/api/enroll/cancel":
+            if method != "POST":
+                return _error(405, "METHOD_NOT_ALLOWED")
+            denied = self._check_admin(headers)
+            if denied:
+                return denied
+            if self.enroll is not None:
+                self.enroll.cancel()
+            return _json(200, {"ok": True, "code": "ENROLL_CANCELLED"})
+
         if path == "/api/auto":
             if method != "POST":
                 return _error(405, "METHOD_NOT_ALLOWED")
@@ -207,6 +231,44 @@ class Api:
         if headers.get("x-admin-token", "").lower() != self.admin_token.lower():
             return _error(401, "UNAUTHORIZED")
         return None
+
+    def _enroll(self, body):
+        """開始註冊模式：{"type": "regular"|"student", "balance": 100}。
+        加上 "use_last_unknown": true 則直接註冊 60 秒內最近刷過的未登錄卡。"""
+        if self.enroll is None:
+            return _error(404, "ENROLL_NOT_AVAILABLE")
+        try:
+            if isinstance(body, (bytes, bytearray)):
+                body = body.decode()
+            data = json.loads(body)
+        except Exception:
+            return _error(400, "INVALID_JSON")
+        if not isinstance(data, dict):
+            return _error(400, "INVALID_JSON")
+        ptype, balance = data.get("type"), data.get("balance")
+        err = self.service.check_enroll_params(ptype, balance)
+        if err:
+            return _error(400, err)
+        now = self.clock()
+        if data.get("use_last_unknown"):
+            uid = self.enroll.last_unknown(now)
+            if uid is None:
+                return _error(404, "NO_RECENT_UNKNOWN", "沒有 60 秒內刷過的未登錄卡，請改用感應註冊")
+            result = self.service.enroll(uid, ptype, balance)
+            self.enroll.last_result = result
+            if result["ok"]:
+                self.enroll.forget_unknown()
+            if self.on_result is not None:
+                try:
+                    self.on_result(result)
+                except Exception:
+                    pass
+            return _json(200 if result["ok"] else _ERROR_STATUS.get(result["code"], 400), result)
+        self.enroll.start(ptype, balance, now)
+        r = self.enroll.view(now)
+        r["ok"] = True
+        r["code"] = "ENROLL_STARTED"
+        return _json(200, r)
 
     def _auto(self, body):
         """切換自動／手動、暫停／繼續：{"mode": "auto"|"manual"} 或 {"paused": true|false}。"""
