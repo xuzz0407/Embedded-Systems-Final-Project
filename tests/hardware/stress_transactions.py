@@ -70,6 +70,7 @@ target = config.MAX_TRANSACTIONS + EXTRA
 times = []          # 這一區間每次操作（含存檔）的毫秒數
 worst = 0
 min_free = gc.mem_free()
+min_live = min_free
 next_report = REPORT_EVERY
 failures = 0
 req = 0
@@ -98,6 +99,12 @@ def timed(fn, *args):
     free = gc.mem_free()
     if free < min_free:
         min_free = free
+    # 回收後的剩餘 RAM 才是真正的餘裕（上面的數字含尚未回收的暫存物件）
+    gc.collect()
+    live = gc.mem_free()
+    global min_live
+    if live < min_live:
+        min_live = live
     return r
 
 
@@ -159,7 +166,8 @@ except MemoryError:
 
 print("==== 結果 ====")
 print("最久單次存檔：%d ms" % worst)
-print("最低剩餘 RAM：%d bytes" % min_free)
+print("最低剩餘 RAM（未回收）：%d bytes" % min_free)
+print("最低剩餘 RAM（每次操作後 gc.collect）：%d bytes ← 真正的餘裕" % min_live)
 print("滿載快照大小：%d bytes" % file_size(DATA_DIR + "/" + NAME))
 if svc is not None:
     print("帳戶 %d 個、漏刷更正紀錄 %d 筆、最近班次 %d 趟" % (
