@@ -120,6 +120,8 @@ function renderTxList(ol, list, emptyText, showWho) {
     const li = el("li");
     const who = el("span", showWho ? t.passenger_id : "", "who");
     if (t.stop_id) who.append(el("span", (showWho ? "　" : "") + t.stop_id + " 站"));
+    // 終點按按鈕自動下車的紀錄（只在管理頁標示，乘客頁維持原樣）
+    if (showWho && t.auto) who.append(el("span", "終點自動", "tag-auto"));
     const amt = el("span", t.amount ? (t.amount > 0 ? "+" + t.amount : money(t.amount)) : "—",
       "amt" + (t.amount > 0 ? " plus" : t.amount < 0 ? " minus" : ""));
     amt.append(el("small", "餘額 " + money(t.balance_after)));

@@ -39,7 +39,7 @@ class ButtonDebouncer:
 
 class Feedback:
     def __init__(self, green, red, buzzer_pwm=None, led_on_ms=800,
-                 ok_tones=None, fail_tones=None, active_high=True):
+                 ok_tones=None, fail_tones=None, active_high=True, warn_tones=None):
         """green / red：machine.Pin 輸出；buzzer_pwm：machine.PWM 或 None。"""
         self.green = green
         self.red = red
@@ -47,6 +47,7 @@ class Feedback:
         self.led_on_ms = led_on_ms
         self.ok_tones = ok_tones or []
         self.fail_tones = fail_tones or []
+        self.warn_tones = warn_tones or self.ok_tones
         self.active_high = active_high
         self._busy = False
         self.green.value(0)
@@ -68,12 +69,19 @@ class Feedback:
         self.pwm.freq(freq)
         self.pwm.duty_u16(32768)
 
-    def signal(self, ok):
-        """觸發一次成功／失敗提示（背景執行，立即返回）。提示進行中再觸發則略過聲音。"""
+    def signal(self, ok, warn=False):
+        """觸發一次成功／失敗提示（背景執行，立即返回）。提示進行中再觸發則略過聲音。
+        warn=True：成功但需要注意（例如上車後滿載），綠燈與紅燈一起亮，並播放 warn_tones。"""
         led = self.green if ok else self.red
         asyncio.create_task(self._blink(led))
+        if ok and warn:
+            asyncio.create_task(self._blink(self.red))
         if not self._busy:
-            asyncio.create_task(self._beep(self.ok_tones if ok else self.fail_tones))
+            if ok:
+                tones = self.warn_tones if warn else self.ok_tones
+            else:
+                tones = self.fail_tones
+            asyncio.create_task(self._beep(tones))
 
     async def _blink(self, led):
         led.value(1)

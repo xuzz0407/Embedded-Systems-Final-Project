@@ -33,12 +33,38 @@
     <section class="route" aria-labelledby="h-route">
       <h1 id="h-route"><span id="now-label">目前停靠</span> <span id="now-stop" class="now-stop">—</span></h1>
       <p id="route-sub" class="route-sub">　</p>
+      <div id="load" class="load" hidden>
+        <span class="load-label">載客</span>
+        <div class="load-bar" role="img" id="load-bar" aria-label="載客量"><i id="load-fill"></i></div>
+        <span id="load-text" class="load-text"></span>
+      </div>
       <div class="line-wrap"><ol id="stops" class="line" aria-label="站點"></ol></div>
       <p id="dropped" class="warn" hidden></p>
     </section>
 
     <section class="event" aria-live="polite">
       <p id="event" class="event-text">等待第一筆刷卡</p>
+    </section>
+
+    <section aria-labelledby="h-stats">
+      <div class="stats-head">
+        <h2 id="h-stats">營運統計</h2>
+        <button type="button" id="stats-reset" class="ghost-btn">統計歸零</button>
+      </div>
+      <ul id="kpis" class="kpis"></ul>
+      <div class="stats-grid">
+        <div class="panel">
+          <h3>起訖點矩陣（上車站 → 下車站）</h3>
+          <div class="od-wrap"><table id="od" class="od"></table></div>
+          <p class="hint">顏色越深代表人次越多；「自動」是終點按按鈕時自動結算的人次。</p>
+        </div>
+        <div class="panel">
+          <h3>各站上下車人次</h3>
+          <div id="stop-bars" class="stop-bars"></div>
+          <p class="hint"><span class="key board"></span>上車　<span class="key alight"></span>下車</p>
+        </div>
+      </div>
+      <p id="stats-note" class="hint"></p>
     </section>
 
     <div class="split">

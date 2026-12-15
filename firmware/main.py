@@ -73,7 +73,7 @@ class App:
             pwm = PWM(Pin(config.PIN_BUZZER))
             self.feedback = Feedback(Pin(config.PIN_LED_GREEN, Pin.OUT), Pin(config.PIN_LED_RED, Pin.OUT),
                                      pwm, config.LED_ON_MS, config.BUZZER_OK, config.BUZZER_FAIL,
-                                     config.BUZZER_ACTIVE_HIGH)
+                                     config.BUZZER_ACTIVE_HIGH, getattr(config, "BUZZER_FULL", None))
         except Exception as e:
             log("feedback init failed:", e)
 
@@ -91,7 +91,7 @@ class App:
             except Exception as e:
                 log("display error:", e)
         if self.feedback is not None:
-            self.feedback.signal(result.get("ok", False))
+            self.feedback.signal(result.get("ok", False), bool(result.get("full")))
 
     async def rfid_task(self):
         while True:

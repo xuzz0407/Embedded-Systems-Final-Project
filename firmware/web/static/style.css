@@ -222,3 +222,54 @@ button.link { background: none; border: 0; padding: 0; margin-top: 10px; color: 
 .login { max-width: 380px; margin: 48px auto 0; }
 .login h1 { font-size: 1.4rem; margin: 0 0 16px; }
 .login .panel { padding: 8px 18px 18px; }
+
+/* ---- 擁擠度與營運統計（管理頁） ---- */
+.load { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: .9rem; }
+.load-label { color: var(--muted); white-space: nowrap; }
+.load-text { white-space: nowrap; }
+.load-bar { flex: 0 1 260px; height: 12px; border-radius: 6px; background: var(--line-soft); overflow: hidden; }
+.load-bar i { display: block; height: 100%; width: 0; background: var(--plus); transition: width .6s ease; }
+.load.mid .load-bar i { background: var(--bus); }
+.load.full .load-bar i { background: var(--minus); }
+.load.full .load-text { color: var(--minus); font-weight: 700; }
+.tx .who .tag-auto {
+  display: inline-block; margin-left: 6px; font-size: .72rem; color: #5b4300; background: #fff1c7;
+  border-radius: 8px; padding: 0 6px;
+}
+.stats-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ghost-btn {
+  font-size: .85rem; background: transparent; color: var(--muted); border: 1px solid var(--rule);
+  border-radius: 6px; padding: 3px 10px; cursor: pointer;
+}
+.kpis {
+  list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+}
+.kpis li { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 10px 12px; display: grid; }
+.kpis .k { font-size: .8rem; color: var(--muted); }
+.kpis .v { font-size: 1.35rem; font-weight: 800; line-height: 1.3; }
+.kpis .v small { font-size: .8rem; font-weight: 500; color: var(--muted); margin-left: 3px; }
+.stats-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; }
+@media (max-width: 760px) { .stats-grid { grid-template-columns: 1fr; } }
+.stats-grid h3 { margin-top: 14px; }
+.od-wrap { overflow-x: auto; }
+.od { border-collapse: separate; border-spacing: 4px; width: 100%; min-width: 280px; table-layout: fixed; }
+.od th:first-child { width: 2.6em; }
+.od th { font-size: .85rem; color: var(--muted); font-weight: 700; padding: 2px; }
+.od th.corner { font-weight: 500; font-size: .75rem; }
+.od td {
+  height: 52px; text-align: center; border-radius: 6px; font-weight: 800; font-size: 1.1rem;
+  background: var(--paper); transition: background .6s ease;
+}
+.od td small { display: block; font-size: .68rem; font-weight: 500; }
+.od td.na { background: repeating-linear-gradient(135deg, transparent 0 6px, var(--rule) 6px 7px); opacity: .5; }
+.od td.dark { color: #fff; }
+.stop-bars { display: grid; gap: 8px; margin-top: 4px; }
+.sb-row { display: grid; grid-template-columns: 2em 1fr; align-items: center; gap: 8px; }
+.sb-name { font-weight: 700; }
+.sb-bars { display: grid; gap: 3px; }
+.sb-line { display: flex; align-items: center; gap: 6px; font-size: .78rem; color: var(--muted); }
+.sb-line i { display: block; height: 9px; min-width: 2px; border-radius: 4px; transition: width .6s ease; }
+.sb-line i.board, .key.board { background: var(--line); }
+.sb-line i.alight, .key.alight { background: var(--bus); }
+.key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }

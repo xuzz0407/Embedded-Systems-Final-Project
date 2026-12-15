@@ -18,6 +18,8 @@ let token = sessionStorage.getItem(TOKEN_KEY);
 let lastSeq = null;
 let selectedPid = null;
 let timer = null;
+let statsSeq = null;     // 上次抓統計時的交易序號；有新交易才重新抓
+let statsDirty = true;
 
 const authHeaders = () => ({ "X-Admin-Token": token });
 
@@ -39,6 +41,7 @@ async function startConsole() {
   $("console").hidden = false;
   $("logout").hidden = false;
   lastSeq = null;
+  statsDirty = true;
   await refresh();
   if (token && !timer) timer = setInterval(refresh, POLL_MS);
 }
@@ -67,9 +70,11 @@ function describe(txs) {
   if (t.type === "BOARD") return { text: who + " 在 " + t.stop_id + " 站上車，餘額 " + money(t.balance_after) + " 元", ok: true };
   if (t.type === "FARE") {
     const alighted = prev && prev.type === "ALIGHT" && prev.trip_id === t.trip_id;
-    const head = alighted ? who + " 在 " + t.stop_id + " 站下車，扣 " : who + " 補扣先前車資 ";
+    let head = alighted ? who + " 在 " + t.stop_id + " 站下車，扣 " : who + " 補扣先前車資 ";
+    if (alighted && prev.auto) head = who + " 未刷卡下車，終點自動結算，扣 ";
     return { text: head + -t.amount + " 元，餘額 " + money(t.balance_after) + " 元", ok: t.balance_after >= 0 };
   }
+  if (t.type === "ALIGHT" && t.auto) return { text: who + " 未刷卡下車，終點自動結算，餘額不足，車資待結算", ok: false };
   if (t.type === "ALIGHT") return { text: who + " 在 " + t.stop_id + " 站下車，餘額不足，車資待結算", ok: false };
   if (t.type === "TOPUP") return { text: who + " 儲值 " + t.amount + " 元，餘額 " + money(t.balance_after) + " 元", ok: true };
   return { text: who + " " + t.type, ok: true };
@@ -132,6 +137,7 @@ async function refresh() {
     if (s.is_terminal) sub += onBus ? "。乘客都下車後，按按鈕開始新的一趟" : "。按按鈕開始新的一趟";
     else sub += "。按按鈕前往下一站";
     renderRoute(s, sub, riders);
+    renderLoad(onBus, s.capacity);
 
     const d = $("dropped");
     d.hidden = !(s.transactions_dropped > 0);
@@ -147,12 +153,121 @@ async function refresh() {
       if (isNew) flash(evEl);
     }
     lastSeq = s.last_sequence;
+    if (statsDirty || statsSeq !== s.last_sequence) {
+      // 和上面三個請求錯開，避免同時佔用太多 Pico 連線
+      renderStats(await getJson("/api/stats", h));
+      statsSeq = s.last_sequence;
+      statsDirty = false;
+    }
     setConn(true);
   } catch (e) {
     if (e.status === 401 || e.status === 403) { showLogin(ERROR_LABEL[e.code] || "請重新登入"); return; }
     setConn(false);
   }
 }
+
+// --- 擁擠度與營運統計 -----------------------------------------------------
+function renderLoad(onBus, capacity) {
+  const box = $("load");
+  box.hidden = !(capacity > 0);
+  if (box.hidden) return;
+  const pct = Math.min(100, Math.round(onBus / capacity * 100));
+  const level = onBus >= capacity ? "full" : pct >= 60 ? "mid" : "ok";
+  box.className = "load " + level;
+  $("load-fill").style.width = pct + "%";
+  $("load-text").textContent = onBus + " / " + capacity + " 人（" + pct + "%）" + (level === "full" ? "　已滿載" : "");
+  $("load-bar").setAttribute("aria-label", "載客 " + onBus + " / " + capacity);
+}
+
+const sum = (a) => a.reduce((x, y) => x + y, 0);
+
+function renderStats(d) {
+  const n = d.stops.length;
+  let trips = 0, autoTrips = 0, max = 0, top = null;
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const c = d.od[i][j] + d.od_auto[i][j];
+      trips += c;
+      autoTrips += d.od_auto[i][j];
+      if (c > max) { max = c; top = d.stops[i] + " → " + d.stops[j]; }
+    }
+  }
+
+  // 重點數字
+  const kpis = [
+    ["搭乘人次", trips, "次"],
+    ["車資收入", money(d.revenue), "元"],
+    ["平均車資", trips ? Math.round(d.revenue / trips) : "—", trips ? "元" : ""],
+    ["最熱門區間", top || "—", top ? "（" + max + " 次）" : ""],
+    ["終點自動結算", trips ? Math.round(autoTrips / trips * 100) + "%" : "—", trips ? "（" + autoTrips + " 次）" : ""],
+    ["完成趟數", d.runs, "趟"],
+    ["尖峰載客", d.peak_load, d.capacity > 0 ? "/ " + d.capacity + " 人" : "人"],
+  ];
+  $("kpis").replaceChildren(...kpis.map(([label, value, unit]) => {
+    const li = el("li");
+    const v = el("span", value, "v");
+    if (unit) v.append(el("small", unit));
+    li.append(el("span", label, "k"), v);
+    return li;
+  }));
+
+  // 起訖點矩陣：單向路線只有「下車站在上車站之後」的格子有意義
+  const head = el("tr");
+  head.append(el("th", "上＼下", "corner"));
+  d.stops.forEach((s) => head.append(el("th", s)));
+  const rows = [head];
+  for (let i = 0; i < n; i++) {
+    const tr = el("tr");
+    tr.append(el("th", d.stops[i]));
+    for (let j = 0; j < n; j++) {
+      if (j <= i) { tr.append(el("td", "", "na")); continue; }
+      const self = d.od[i][j], auto = d.od_auto[i][j], c = self + auto;
+      const td = el("td", c || "", c ? "hit" : "zero");
+      if (c) {
+        const r = c / max;
+        td.style.background = "rgba(13, 110, 95, " + (0.12 + 0.78 * r).toFixed(2) + ")";
+        if (r > 0.5) td.classList.add("dark");
+        if (auto) td.append(el("small", "自動 " + auto));
+      }
+      td.title = d.stops[i] + " → " + d.stops[j] + "：" + c + " 次" + (auto ? "（其中自動結算 " + auto + "）" : "");
+      tr.append(td);
+    }
+    rows.push(tr);
+  }
+  $("od").replaceChildren(...rows);
+
+  // 各站上下車
+  const peak = Math.max(1, ...d.board, ...d.alight);
+  $("stop-bars").replaceChildren(...d.stops.map((s, i) => {
+    const row = el("div", null, "sb-row");
+    const bars = el("div", null, "sb-bars");
+    [["board", d.board[i]], ["alight", d.alight[i]]].forEach(([cls, v]) => {
+      const line = el("div", null, "sb-line");
+      const bar = el("i", null, cls);
+      bar.style.width = (v / peak * 100) + "%";
+      line.append(bar, el("span", v));
+      bars.append(line);
+    });
+    row.append(el("span", s, "sb-name"), bars);
+    return row;
+  }));
+
+  $("stats-note").textContent = "統計自交易 #" + d.since_seq + " 起累計，只計已刷卡的乘客，屬模擬營運資料。";
+}
+
+$("stats-reset").addEventListener("click", async () => {
+  if (!confirm("確定要把營運統計歸零嗎？乘客餘額和交易紀錄不受影響。")) return;
+  try {
+    const r = await fetch("/api/stats/reset", { method: "POST", headers: authHeaders() });
+    if (r.status === 401) { showLogin(ERROR_LABEL.UNAUTHORIZED); return; }
+    const data = await r.json();
+    if (!data.ok) alert(ERROR_LABEL[data.code] || ("歸零失敗：" + data.code));
+  } catch (e) {
+    alert("網路中斷，請再試一次。");
+  }
+  statsDirty = true;
+  refresh();
+});
 
 // --- 模擬儲值 -----------------------------------------------------------
 // request_id 依「帳戶 + 金額」產生並保留到收到伺服器明確回應為止；

@@ -128,6 +128,23 @@ class Api:
                 limit = self.tx_max
             return _json(200, {"transactions": self.service.transactions(limit)})
 
+        if path == "/api/stats":
+            if method != "GET":
+                return _error(405, "METHOD_NOT_ALLOWED")
+            denied = self._check_admin(headers)
+            if denied:
+                return denied
+            return _json(200, self.service.stats())
+
+        if path == "/api/stats/reset":
+            if method != "POST":
+                return _error(405, "METHOD_NOT_ALLOWED")
+            denied = self._check_admin(headers)
+            if denied:
+                return denied
+            result = self.service.reset_stats()
+            return _json(200 if result["ok"] else _ERROR_STATUS.get(result["code"], 400), result)
+
         if path == "/api/topup":
             if method != "POST":
                 return _error(405, "METHOD_NOT_ALLOWED")
