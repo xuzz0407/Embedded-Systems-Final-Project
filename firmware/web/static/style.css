@@ -273,3 +273,29 @@ button.link { background: none; border: 0; padding: 0; margin-top: 10px; color: 
 .sb-line i.board, .key.board { background: var(--line); }
 .sb-line i.alight, .key.alight { background: var(--bus); }
 .key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+
+/* ---- 異常與提醒、最近班次（管理頁） ---- */
+.chips { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.chips li { font-size: .82rem; color: var(--muted); background: var(--surface); border: 1px solid var(--rule); border-radius: 14px; padding: 2px 10px; }
+.chips li b { color: var(--ink); }
+.chips li.on { border-color: #e5b94a; background: #fff8e1; }
+.alerts { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; max-height: 260px; overflow-y: auto; }
+.alerts li { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--rule); border-left: 5px solid var(--rule); }
+.alerts li:last-child { border-bottom: 0; }
+.alerts li.empty { color: var(--muted); border-left-color: var(--plus); }
+.alerts .lv { font-size: .72rem; font-weight: 700; border-radius: 8px; padding: 0 7px; white-space: nowrap; background: var(--line-soft); }
+.alerts .msg { flex: 1; font-size: .92rem; }
+.alerts .age { font-size: .78rem; color: var(--muted); white-space: nowrap; }
+.alerts .ghost-btn { white-space: nowrap; padding: 1px 8px; }
+.alerts li.lv-warn { border-left-color: var(--bus); }
+.alerts li.lv-warn .lv { background: #fff1c7; color: #5b4300; }
+.alerts li.lv-error { border-left-color: var(--minus); }
+.alerts li.lv-error .lv { background: #fbe0dc; color: var(--minus); }
+.alerts li.flash { animation: flash 1.2s ease-out; }
+.runs-panel { margin-top: 16px; }
+.runs { width: 100%; border-collapse: collapse; min-width: 320px; }
+.runs th, .runs td { padding: 7px 6px; border-bottom: 1px solid var(--rule); text-align: left; font-size: .9rem; }
+.runs th { color: var(--muted); font-weight: 500; font-size: .8rem; }
+.runs th:not(:first-child), .runs .num { text-align: right; }
+.runs tr.live td { font-weight: 700; color: var(--line); }
+.runs td.auto { color: #8a6400; }

@@ -132,7 +132,7 @@ micropython tests/host/run_mp.py      # MicroPython unix port（不需 pytest）
 | Method | Path | 權限 | 說明 |
 | --- | --- | --- | --- |
 | GET | `/` | 公開 | 乘客頁：路線圖、票價、用卡號末 4 碼查餘額 |
-| GET | `/admin` | 頁面公開，資料需密碼 | 站務頁：全部乘客、交易紀錄、儲值、營運統計（OD 矩陣、擁擠度） |
+| GET | `/admin` | 頁面公開，資料需密碼 | 站務頁：全部乘客、交易紀錄、儲值、營運統計（OD 矩陣、擁擠度、最近班次）、異常與提醒 |
 | GET | `/api/status` | 公開 | 路線、目前站點、趟次、車上人數、待結算人數、已移除交易筆數 |
 | GET | `/api/fares` | 公開 | 站點與費率表 |
 | GET | `/api/card?last4=XXXX` | 公開 | 以卡號末 4 碼查詢該卡餘額、狀態與最近 10 筆交易 |
@@ -141,6 +141,8 @@ micropython tests/host/run_mp.py      # MicroPython unix port（不需 pytest）
 | POST | `/api/topup` | `X-Admin-Token` | 模擬儲值 |
 | GET | `/api/stats` | `X-Admin-Token` | 營運統計：起訖點矩陣（`od` 自己刷卡下車、`od_auto` 終點自動結算）、各站上下車人次、車資收入、趟數、尖峰載客、容量 |
 | POST | `/api/stats/reset` | `X-Admin-Token` | 營運統計歸零（餘額與交易紀錄不受影響） |
+| GET | `/api/alerts` | `X-Admin-Token` | 異常與提醒：各結果代碼次數、最近 20 筆規則式提醒（只存 RAM，重開機清空） |
+| POST | `/api/alerts/clear` | `X-Admin-Token` | 清除提醒 |
 
 營運統計存在快照的 `stats` 欄位，大小只和站數有關，不隨交易筆數成長；和交易在同一次存檔內更新，存檔失敗時一起回滾。
 舊快照沒有 `stats` 時開機自動從 0 開始，不需要刪資料。擁擠度依 `BUS_CAPACITY`（目前 3）計算，只計已刷卡上車的人，

@@ -17,6 +17,7 @@ except ImportError:
 
 import config
 from core.transaction import TicketingService
+from core.monitor import Monitor
 from storage.repository import JsonRepository
 
 try:
@@ -33,6 +34,7 @@ class App:
     def __init__(self):
         repo = JsonRepository(config.DATA_DIR, config.SNAPSHOT_NAME)
         self.service = TicketingService(repo, config)
+        self.monitor = Monitor()  # 異常提醒，只存 RAM
         log("state loaded from:", repo.last_load_source or "seed (new)")
         self.rfid = None
         self.display = None
@@ -85,6 +87,10 @@ class App:
     # ------------------------------------------------------------------
     def on_result(self, result):
         log("result:", result)
+        try:
+            self.monitor.record(result, time.ticks_ms())
+        except Exception as e:
+            log("monitor error:", e)
         if self.display is not None:
             try:
                 self.display.show_result(result, time.ticks_ms())
@@ -162,7 +168,8 @@ class App:
         from web.server import HttpServer
         token = getattr(secrets, "ADMIN_TOKEN", "") if secrets else ""
         api = Api(self.service, token, "/web/static",
-                  config.API_TRANSACTIONS_DEFAULT, config.API_TRANSACTIONS_MAX)
+                  config.API_TRANSACTIONS_DEFAULT, config.API_TRANSACTIONS_MAX,
+                  self.monitor, time.ticks_ms)
         server = HttpServer(api, config.HTTP_PORT, config.HTTP_MAX_REQUEST_BYTES,
                             config.HTTP_READ_TIMEOUT_MS, config.HTTP_MAX_CONNECTIONS)
         await server.start()

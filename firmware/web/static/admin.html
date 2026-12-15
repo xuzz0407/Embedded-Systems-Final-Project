@@ -46,6 +46,16 @@
       <p id="event" class="event-text">等待第一筆刷卡</p>
     </section>
 
+    <section aria-labelledby="h-alerts">
+      <div class="stats-head">
+        <h2 id="h-alerts">異常與提醒</h2>
+        <button type="button" id="alerts-clear" class="ghost-btn">清除提醒</button>
+      </div>
+      <ul id="alert-counts" class="chips"></ul>
+      <ol id="alerts" class="alerts" aria-live="polite"></ol>
+      <p class="hint">依規則自動判斷，只存在裝置記憶體，重開機後清空。</p>
+    </section>
+
     <section aria-labelledby="h-stats">
       <div class="stats-head">
         <h2 id="h-stats">營運統計</h2>
@@ -63,6 +73,10 @@
           <div id="stop-bars" class="stop-bars"></div>
           <p class="hint"><span class="key board"></span>上車　<span class="key alight"></span>下車</p>
         </div>
+      </div>
+      <div class="panel runs-panel">
+        <h3>最近班次</h3>
+        <div class="od-wrap"><table id="runs" class="runs"></table></div>
       </div>
       <p id="stats-note" class="hint"></p>
     </section>

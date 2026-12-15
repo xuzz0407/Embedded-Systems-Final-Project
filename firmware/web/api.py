@@ -63,8 +63,12 @@ def parse_query(qs):
 
 
 class Api:
-    def __init__(self, service, admin_token, static_dir, tx_default=20, tx_max=50):
+    def __init__(self, service, admin_token, static_dir, tx_default=20, tx_max=50,
+                 monitor=None, clock=None):
+        """monitor：core.monitor.Monitor 或 None；clock：回傳毫秒的函式（time.ticks_ms）。"""
         self.service = service
+        self.monitor = monitor
+        self.clock = clock or (lambda: 0)
         self.admin_token = admin_token or ""
         self.static_dir = static_dir.rstrip("/")
         self.tx_default = tx_default
@@ -145,6 +149,26 @@ class Api:
             result = self.service.reset_stats()
             return _json(200 if result["ok"] else _ERROR_STATUS.get(result["code"], 400), result)
 
+        if path == "/api/alerts":
+            if method != "GET":
+                return _error(405, "METHOD_NOT_ALLOWED")
+            denied = self._check_admin(headers)
+            if denied:
+                return denied
+            if self.monitor is None:
+                return _json(200, {"counts": {}, "alerts": [], "total": 0})
+            return _json(200, self.monitor.view(self.clock()))
+
+        if path == "/api/alerts/clear":
+            if method != "POST":
+                return _error(405, "METHOD_NOT_ALLOWED")
+            denied = self._check_admin(headers)
+            if denied:
+                return denied
+            if self.monitor is not None:
+                self.monitor.clear()
+            return _json(200, {"ok": True, "code": "ALERTS_CLEARED"})
+
         if path == "/api/topup":
             if method != "POST":
                 return _error(405, "METHOD_NOT_ALLOWED")
@@ -175,6 +199,8 @@ class Api:
             return _error(400, "INVALID_JSON")
 
         result = self.service.topup(data.get("passenger_id"), data.get("amount"), data.get("request_id"))
+        if self.monitor is not None and result["code"] == "SAVE_FAILED":
+            self.monitor.record(result, self.clock())
         if result["ok"]:
             return _json(200, result)
         return _json(_ERROR_STATUS.get(result["code"], 400), result)
