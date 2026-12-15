@@ -13,6 +13,10 @@
 # 到站預估（ETA）：記錄每一站在自動模式下「實際停了多久」（含刷卡延長），
 # 以指數移動平均（EMA）學習各站的平均停站時間，用來預估之後各站的到站時間。
 # 人多的站停得久，預估也會跟著變長；學習資料只在 RAM，重開機重新學。
+#
+# 統計預測停站：到站時用營運統計（core/forecast.py）預測這一站大概幾個人上下車，
+# 每預測 1 人就多停 predict_ms_per_person，總停站一樣不超過 max_dwell_ms。
+# 預測只決定「一開始給多少時間」；實際有人刷卡時照樣延長。
 
 try:
     from time import ticks_diff, ticks_add
@@ -32,7 +36,7 @@ _EXTEND_CODES = ("BOARDED", "ALIGHTED", "PENDING_SETTLED")
 
 class AutoPilot:
     def __init__(self, dwell_ms=8000, extend_ms=3000, max_dwell_ms=20000, retry_ms=2000, enabled=False,
-                 ema_alpha=0.4):
+                 ema_alpha=0.4, predict_ms_per_person=0):
         self.dwell_ms = dwell_ms
         self.extend_ms = extend_ms
         self.max_dwell_ms = max_dwell_ms
@@ -48,11 +52,20 @@ class AutoPilot:
         self.learned = {}       # 站序 → 學到的平均停站毫秒數
         self.samples = {}       # 站序 → 樣本數
         self._observe = False   # 這一站是否全程在自動模式下（才拿來學習）
+        self.predict_ms_per_person = predict_ms_per_person
+        self.prediction = None  # 本站到站時的預測（core.forecast.predict_stop 的結果）
+        self.predict_extra_ms = 0
 
     # ------------------------------------------------------------------
-    def _restart(self, now_ms):
+    def _restart(self, now_ms, extra_ms=0):
         self._arrived = now_ms
-        self._deadline = ticks_add(now_ms, self.dwell_ms)
+        dwell = self.dwell_ms + extra_ms
+        if dwell > self.max_dwell_ms:
+            dwell = self.max_dwell_ms
+        if dwell < self.dwell_ms:
+            dwell = self.dwell_ms
+        self.predict_extra_ms = dwell - self.dwell_ms
+        self._deadline = ticks_add(now_ms, dwell)
         self.extensions = 0
 
     def _learn(self, idx, observed_ms):
@@ -82,8 +95,22 @@ class AutoPilot:
             self._key = None    # 繼續時重新倒數，避免一恢復就立刻發車
         return self.view(now_ms)
 
-    def tick(self, now_ms, status):
-        """主迴圈定期呼叫；需要推站時回傳 True（由呼叫端執行 advance_stop）。"""
+    def _predict_extra(self, idx, predict):
+        self.prediction = None
+        if predict is None or self.predict_ms_per_person <= 0 or not self.enabled or self.terminal:
+            return 0
+        try:
+            p = predict(idx)
+        except Exception:
+            return 0  # 預測失敗不影響行駛，照預設停站時間
+        self.prediction = p
+        if not p:
+            return 0
+        return int(p["total"] * self.predict_ms_per_person)
+
+    def tick(self, now_ms, status, predict=None):
+        """主迴圈定期呼叫；需要推站時回傳 True（由呼叫端執行 advance_stop）。
+        predict(站序) 可選，回傳該站上下車預測，用來決定到站時的停站時間。"""
         key = (status["run_id"], status["current_stop_index"])
         self.terminal = bool(status["is_terminal"])
         if key != self._key:
@@ -92,7 +119,7 @@ class AutoPilot:
                 # 自動模式下從上一站正常開到下一站：上一站的停站時間拿來學習
                 self._learn(old[1], ticks_diff(now_ms, self._arrived))
             self._key = key
-            self._restart(now_ms)
+            self._restart(now_ms, self._predict_extra(key[1], predict))
             # 開機／切換模式後的第一站不知道真正到站時間，不拿來學習
             self._observe = self.enabled and not self.paused and old is not None
         if not self.enabled or self.paused or self.terminal:
@@ -153,6 +180,9 @@ class AutoPilot:
             "max_dwell_ms": self.max_dwell_ms,
             "eta_ms": self.eta_ms(now_ms, n_stops) if n_stops else None,
             "learned_ms": [self.learned.get(i) for i in range(n_stops)] if n_stops else None,
+            "prediction": self.prediction if phase == "dwell" else None,
+            "predict_extra_ms": self.predict_extra_ms if phase == "dwell" else 0,
+            "predict_ms_per_person": self.predict_ms_per_person,
         }
 
     def oled_line(self, now_ms):

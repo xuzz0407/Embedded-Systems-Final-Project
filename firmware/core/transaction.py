@@ -15,6 +15,7 @@ from core import fare as fare_mod
 from core import passenger as passenger_mod
 from core import station as station_mod
 from core import trip as trip_mod
+from core import forecast as forecast_mod
 
 SNAPSHOT_VERSION = 1
 
@@ -647,6 +648,24 @@ class TicketingService:
             "last_sequence": st["next_seq"] - 1,
             "capacity": self.capacity,
         }
+
+    def forecast(self, stop_index):
+        """預測某一站的上下車人數（統計預測停站）；站序超出範圍回傳 None。"""
+        st = self.state
+        run_id = st["route"]["run_id"]
+        origins = []
+        for t in st["active_trips"].values():
+            if t["status"] == trip_mod.ON_BUS and t["run_id"] == run_id:
+                origins.append(t["boarding_index"])
+        s = st["stats"]
+        return forecast_mod.predict_stop(s["od"], s["board"], s["runs"], origins, stop_index)
+
+    def forecast_next(self):
+        """目前站的下一站預測；在終點時回傳 None。"""
+        route = self.state["route"]
+        if station_mod.is_terminal(route):
+            return None
+        return self.forecast(route["current_stop_index"] + 1)
 
     def stats(self):
         st = self.state
