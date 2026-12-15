@@ -136,12 +136,15 @@ async function refresh() {
     let sub = "車上 " + onBus + " 人";
     if (s.pending_count > 0) sub += "，" + s.pending_count + " 人待結算";
     if (s.is_terminal) sub += onBus ? "。乘客都下車後，按按鈕開始新的一趟" : "。按按鈕開始新的一趟";
-    else sub += "。按按鈕前往下一站";
+    else sub += s.auto && s.auto.mode === "auto" ? "。自動行駛中，下一站 " + s.stops[s.current_stop_index + 1] : "。按按鈕前往下一站";
     renderRoute(s, sub, riders);
     renderLoad(onBus, s.capacity);
     lastStatus = s;
+    renderAuto(s);
     const adv = $("advance");
-    if (!adv.dataset.busy) adv.textContent = s.is_terminal ? "結束這一趟（終點清車）" : "前往下一站 " + s.stops[s.current_stop_index + 1];
+    const autoOn = s.auto && s.auto.mode === "auto";
+    if (!adv.dataset.busy) adv.textContent = s.is_terminal ? "結束這一趟（終點清車）"
+      : (autoOn ? "立刻發車 → " : "前往下一站 ") + s.stops[s.current_stop_index + 1];
     adv.classList.toggle("terminal", s.is_terminal);
 
     const d = $("dropped");
@@ -171,6 +174,57 @@ async function refresh() {
     setConn(false);
   }
 }
+
+// --- 自動行駛（自適應停站） ------------------------------------------------
+let autoView = null;      // 最近一次的 auto 狀態
+let autoDeadline = null;  // 依 remaining_ms 換算的瀏覽器時間，讓倒數每秒更新
+
+function renderAuto(s) {
+  const a = s.auto;
+  ["auto-toggle", "auto-pause", "auto-info"].forEach((id) => ($(id).hidden = !a));
+  if (!a) return;
+  autoView = a;
+  autoDeadline = a.remaining_ms === null ? null : Date.now() + a.remaining_ms;
+  $("auto-toggle").textContent = a.mode === "auto" ? "自動行駛：開" : "自動行駛：關";
+  $("auto-toggle").classList.toggle("on", a.mode === "auto");
+  $("auto-pause").hidden = a.mode !== "auto";
+  $("auto-pause").textContent = a.paused ? "繼續" : "暫停";
+  tickAuto();
+}
+
+function tickAuto() {
+  const a = autoView;
+  if (!a) return;
+  const info = $("auto-info");
+  let text = "";
+  if (a.phase === "manual") text = "手動模式：按按鈕推進一站";
+  else if (a.phase === "paused") text = "自動行駛已暫停";
+  else if (a.phase === "terminal") text = "已到終點：按按鈕或上方按鈕結束這一趟";
+  else {
+    const sec = Math.max(0, Math.ceil((autoDeadline - Date.now()) / 1000));
+    text = sec + " 秒後自動發車";
+    if (a.extensions) text += "（有人上下車，已延長 " + a.extensions + " 次）";
+  }
+  info.textContent = text;
+  info.className = "auto-info " + a.phase;
+}
+setInterval(tickAuto, 250);
+
+async function postAuto(payload) {
+  try {
+    const r = await fetch("/api/auto", {
+      method: "POST",
+      headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
+      body: JSON.stringify(payload),
+    });
+    if (r.status === 401) { showLogin(ERROR_LABEL.UNAUTHORIZED); return; }
+  } catch (e) { /* 下一輪更新會顯示實際狀態 */ }
+  refresh();
+}
+
+$("auto-toggle").addEventListener("click", () =>
+  postAuto({ mode: autoView && autoView.mode === "auto" ? "manual" : "auto" }));
+$("auto-pause").addEventListener("click", () => postAuto({ paused: !(autoView && autoView.paused) }));
 
 // --- 網頁推站（和實體按鈕同一套規則） -------------------------------------
 $("advance").addEventListener("click", async () => {

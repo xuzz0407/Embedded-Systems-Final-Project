@@ -18,6 +18,7 @@ except ImportError:
 import config
 from core.transaction import TicketingService
 from core.monitor import Monitor
+from core.autopilot import AutoPilot
 from storage.repository import JsonRepository
 
 try:
@@ -35,6 +36,9 @@ class App:
         repo = JsonRepository(config.DATA_DIR, config.SNAPSHOT_NAME)
         self.service = TicketingService(repo, config)
         self.monitor = Monitor()  # 異常提醒，只存 RAM
+        self.autopilot = AutoPilot(getattr(config, "AUTO_DWELL_MS", 8000), getattr(config, "AUTO_EXTEND_MS", 3000),
+                                   getattr(config, "AUTO_MAX_DWELL_MS", 20000),
+                                   enabled=getattr(config, "AUTO_MODE_DEFAULT", False))
         log("state loaded from:", repo.last_load_source or "seed (new)")
         self.rfid = None
         self.display = None
@@ -87,8 +91,10 @@ class App:
     # ------------------------------------------------------------------
     def on_result(self, result):
         log("result:", result)
+        now = time.ticks_ms()
         try:
-            self.monitor.record(result, time.ticks_ms())
+            self.monitor.record(result, now)
+            self.autopilot.on_result(result, now)
         except Exception as e:
             log("monitor error:", e)
         if self.display is not None:
@@ -119,9 +125,20 @@ class App:
     async def display_task(self):
         while True:
             try:
-                self.display.tick(time.ticks_ms(), self.service.status(), self.wifi_ip)
+                now = time.ticks_ms()
+                self.display.tick(now, self.service.status(), self.wifi_ip, self.autopilot.oled_line(now))
             except Exception as e:
                 log("display error:", e)
+            await asyncio.sleep_ms(100)
+
+    async def autopilot_task(self):
+        """自動行駛：停站倒數結束時推進一站（與按鈕呼叫同一個 advance_stop）。"""
+        while True:
+            try:
+                if self.autopilot.tick(time.ticks_ms(), self.service.status()):
+                    self.on_result(self.service.advance_stop())
+            except Exception as e:
+                log("autopilot error:", e)
             await asyncio.sleep_ms(100)
 
     async def wifi_task(self):
@@ -169,7 +186,7 @@ class App:
         token = getattr(secrets, "ADMIN_TOKEN", "") if secrets else ""
         api = Api(self.service, token, "/web/static",
                   config.API_TRANSACTIONS_DEFAULT, config.API_TRANSACTIONS_MAX,
-                  self.monitor, time.ticks_ms, self.on_result)
+                  self.monitor, time.ticks_ms, self.on_result, self.autopilot)
         server = HttpServer(api, config.HTTP_PORT, config.HTTP_MAX_REQUEST_BYTES,
                             config.HTTP_READ_TIMEOUT_MS, config.HTTP_MAX_CONNECTIONS)
         await server.start()
@@ -182,6 +199,7 @@ class App:
             asyncio.create_task(self.button_task())
         if self.display is not None:
             asyncio.create_task(self.display_task())
+        asyncio.create_task(self.autopilot_task())
         asyncio.create_task(self.wifi_task())
         while True:
             gc.collect()
