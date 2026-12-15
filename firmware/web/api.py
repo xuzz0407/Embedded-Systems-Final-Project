@@ -29,6 +29,8 @@ _ERROR_STATUS = {
     "ENROLL_DUPLICATE": 409,
     "PASSENGER_LIMIT": 409,
     "NO_RECENT_UNKNOWN": 404,
+    "TRIP_NOT_FOUND": 404,
+    "ALREADY_CORRECTED": 409,
 }
 
 
@@ -181,6 +183,27 @@ class Api:
             if self.monitor is not None:
                 self.monitor.clear()
             return _json(200, {"ok": True, "code": "ALERTS_CLEARED"})
+
+        if path == "/api/corrections":
+            denied = self._check_admin(headers)
+            if denied:
+                return denied
+            if method == "GET":
+                return _json(200, {"trips": self.service.auto_trips()})
+            if method != "POST":
+                return _error(405, "METHOD_NOT_ALLOWED")
+            try:
+                if isinstance(body, (bytes, bytearray)):
+                    body = body.decode()
+                data = json.loads(body)
+            except Exception:
+                return _error(400, "INVALID_JSON")
+            if not isinstance(data, dict):
+                return _error(400, "INVALID_JSON")
+            result = self.service.correct_trip(data.get("trip_id"), data.get("stop_index"))
+            if self.monitor is not None:
+                self.monitor.record(result, self.clock())
+            return _json(200 if result["ok"] else _ERROR_STATUS.get(result["code"], 400), result)
 
         if path == "/api/enroll":
             if method != "POST":

@@ -99,6 +99,9 @@ class Monitor:
             self._add(now_ms, INFO, "ENROLLED", passenger_id=pid, uid_last4=result.get("uid_last4"),
                       passenger_type=result.get("passenger_type"), balance=result.get("balance"),
                       last4_conflict=result.get("last4_conflict", False))
+        elif code == "REFUNDED":
+            self._add(now_ms, INFO, "REFUNDED", passenger_id=pid, stop=stop, refund=result.get("refund"),
+                      fare=result.get("fare"), old_fare=result.get("old_fare"), balance=result.get("balance"))
         elif code == "ENROLL_DUPLICATE":
             self._add(now_ms, INFO, "ENROLL_DUPLICATE", passenger_id=pid, uid_last4=result.get("uid_last4"))
         elif code in _SYSTEM_ERRORS:
