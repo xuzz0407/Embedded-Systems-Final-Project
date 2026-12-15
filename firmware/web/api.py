@@ -65,11 +65,12 @@ def parse_query(qs):
 
 class Api:
     def __init__(self, service, admin_token, static_dir, tx_default=20, tx_max=50,
-                 monitor=None, clock=None, on_result=None):
+                 monitor=None, clock=None, on_result=None, autopilot=None):
         """monitor：core.monitor.Monitor 或 None；clock：回傳毫秒的函式（time.ticks_ms）。
         on_result：網頁推站後呼叫，讓 OLED、LED、蜂鳴器與異常提醒和實體按鈕一致（main.App.on_result）。"""
         self.service = service
         self.on_result = on_result
+        self.autopilot = autopilot  # core.autopilot.AutoPilot 或 None
         self.monitor = monitor
         self.clock = clock or (lambda: 0)
         self.admin_token = admin_token or ""
@@ -94,7 +95,10 @@ class Api:
         if path == "/api/status":
             if method != "GET":
                 return _error(405, "METHOD_NOT_ALLOWED")
-            return _json(200, self.service.status())
+            st = self.service.status()
+            if self.autopilot is not None:
+                st["auto"] = self.autopilot.view(self.clock())
+            return _json(200, st)
 
         # --- 公開（乘客頁） ---
         if path == "/api/fares":
@@ -172,6 +176,14 @@ class Api:
                 self.monitor.clear()
             return _json(200, {"ok": True, "code": "ALERTS_CLEARED"})
 
+        if path == "/api/auto":
+            if method != "POST":
+                return _error(405, "METHOD_NOT_ALLOWED")
+            denied = self._check_admin(headers)
+            if denied:
+                return denied
+            return self._auto(body)
+
         if path == "/api/station/advance":
             if method != "POST":
                 return _error(405, "METHOD_NOT_ALLOWED")
@@ -195,6 +207,30 @@ class Api:
         if headers.get("x-admin-token", "").lower() != self.admin_token.lower():
             return _error(401, "UNAUTHORIZED")
         return None
+
+    def _auto(self, body):
+        """切換自動／手動、暫停／繼續：{"mode": "auto"|"manual"} 或 {"paused": true|false}。"""
+        if self.autopilot is None:
+            return _error(404, "AUTO_NOT_AVAILABLE")
+        try:
+            if isinstance(body, (bytes, bytearray)):
+                body = body.decode()
+            data = json.loads(body)
+        except Exception:
+            return _error(400, "INVALID_JSON")
+        if not isinstance(data, dict):
+            return _error(400, "INVALID_JSON")
+        now = self.clock()
+        if "mode" in data:
+            if data["mode"] not in ("auto", "manual"):
+                return _error(400, "INVALID_MODE")
+            self.autopilot.set_mode(data["mode"], now)
+        if "paused" in data:
+            self.autopilot.set_paused(bool(data["paused"]), now)
+        r = self.autopilot.view(now)
+        r["ok"] = True
+        r["code"] = "AUTO_UPDATED"
+        return _json(200, r)
 
     def _advance(self, body):
         """網頁推站：和實體按鈕呼叫同一個 advance_stop()（終點時＝終點清車）。

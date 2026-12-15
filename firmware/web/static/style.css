@@ -305,3 +305,7 @@ button.link { background: none; border: 0; padding: 0; margin-top: 10px; color: 
 .advance-btn { margin-top: 0; padding: 9px 18px; }
 .advance-btn.terminal { background: #8a3b2f; }
 .advance-msg { font-size: .9rem; color: var(--muted); }
+.ghost-btn.on { border-color: var(--line); color: var(--line); font-weight: 700; }
+.auto-info { font-size: .92rem; color: var(--muted); }
+.auto-info.dwell { color: var(--line); font-weight: 700; }
+.auto-info.terminal { color: #8a3b2f; font-weight: 700; }

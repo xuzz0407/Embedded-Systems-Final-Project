@@ -46,7 +46,7 @@ tests/
 
 | Q | 事項 | 決定 | 設定位置 |
 | --- | --- | --- | --- |
-| Q1 | 站點切換方式 | 實體按鈕（GP16）按一次推進一站（2026-12-08）；站務頁也可推站（同一套規則，12-15 新增） | `PIN_BUTTON` |
+| Q1 | 站點切換方式 | 12-15 改為開機預設「自動行駛」：停站倒數、成功刷卡延長停站、倒數結束自動推進，終點不自動清車；按鈕＝立刻發車。站務頁可切回手動（按一次推一站）、暫停或網頁推站 | `PIN_BUTTON` |
 | Q3 | 票價 | 一般票與學生票各自獨立費率表；站差 1 收首段價，之後每站加價。一般票 15 / +5、學生票 12 / +4（學生票等於一般票 8 折，免取整）（2026-12-13） | `FARE_TABLE` |
 | Q4 | 餘額不足 | 允許負餘額：餘額不是負數就能上車，下車照扣、可扣成負數；餘額為負時拒絕上車，需先儲值（2026-12-08） | `ALLOW_NEGATIVE_BALANCE`、`MIN_BOARDING_BALANCE` |
 | Q6 | 終點站 | 停在終點，乘客可自己刷卡下車；終點再按按鈕＝全部下車：車上乘客一律以終點計費扣款（ALIGHT 交易標 `auto`），再開新一趟（回第一站、`run_id`+1）（2026-12-13） | — |
@@ -141,6 +141,7 @@ micropython tests/host/run_mp.py      # MicroPython unix port（不需 pytest）
 | POST | `/api/topup` | `X-Admin-Token` | 模擬儲值 |
 | GET | `/api/stats` | `X-Admin-Token` | 營運統計：起訖點矩陣（`od` 自己刷卡下車、`od_auto` 終點自動結算）、各站上下車人次、車資收入、趟數、尖峰載客、容量 |
 | POST | `/api/stats/reset` | `X-Admin-Token` | 營運統計歸零（餘額與交易紀錄不受影響） |
+| POST | `/api/auto` | `X-Admin-Token` | 自動行駛切換：`{"mode": "auto"\|"manual"}` 或 `{"paused": true\|false}`；目前狀態在 `/api/status` 的 `auto` 欄位 |
 | POST | `/api/station/advance` | `X-Admin-Token` | 網頁推站，等同按一次實體按鈕（終點時＝終點清車）；可帶 `{"expect_index", "expect_run"}` 防止重送多推一站（不符回 409 `STALE_STATE`） |
 | GET | `/api/alerts` | `X-Admin-Token` | 異常與提醒：各結果代碼次數、最近 20 筆規則式提醒（只存 RAM，重開機清空） |
 | POST | `/api/alerts/clear` | `X-Admin-Token` | 清除提醒 |
