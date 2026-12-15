@@ -25,6 +25,7 @@ _ERROR_STATUS = {
     "UNKNOWN_PASSENGER": 404,
     "REQUEST_ID_CONFLICT": 409,
     "SAVE_FAILED": 500,
+    "STALE_STATE": 409,
 }
 
 
@@ -64,9 +65,11 @@ def parse_query(qs):
 
 class Api:
     def __init__(self, service, admin_token, static_dir, tx_default=20, tx_max=50,
-                 monitor=None, clock=None):
-        """monitor：core.monitor.Monitor 或 None；clock：回傳毫秒的函式（time.ticks_ms）。"""
+                 monitor=None, clock=None, on_result=None):
+        """monitor：core.monitor.Monitor 或 None；clock：回傳毫秒的函式（time.ticks_ms）。
+        on_result：網頁推站後呼叫，讓 OLED、LED、蜂鳴器與異常提醒和實體按鈕一致（main.App.on_result）。"""
         self.service = service
+        self.on_result = on_result
         self.monitor = monitor
         self.clock = clock or (lambda: 0)
         self.admin_token = admin_token or ""
@@ -169,6 +172,14 @@ class Api:
                 self.monitor.clear()
             return _json(200, {"ok": True, "code": "ALERTS_CLEARED"})
 
+        if path == "/api/station/advance":
+            if method != "POST":
+                return _error(405, "METHOD_NOT_ALLOWED")
+            denied = self._check_admin(headers)
+            if denied:
+                return denied
+            return self._advance(body)
+
         if path == "/api/topup":
             if method != "POST":
                 return _error(405, "METHOD_NOT_ALLOWED")
@@ -184,6 +195,36 @@ class Api:
         if headers.get("x-admin-token", "").lower() != self.admin_token.lower():
             return _error(401, "UNAUTHORIZED")
         return None
+
+    def _advance(self, body):
+        """網頁推站：和實體按鈕呼叫同一個 advance_stop()（終點時＝終點清車）。
+        可帶 {"expect_index": n, "expect_run": r}：目前站點或趟次不同就拒絕（409），
+        避免網路重送或連按造成多推一站。"""
+        data = {}
+        if body:
+            try:
+                if isinstance(body, (bytes, bytearray)):
+                    body = body.decode()
+                data = json.loads(body) if body.strip() else {}
+            except Exception:
+                return _error(400, "INVALID_JSON")
+            if not isinstance(data, dict):
+                return _error(400, "INVALID_JSON")
+        st = self.service.status()
+        exp_i, exp_r = data.get("expect_index"), data.get("expect_run")
+        if (exp_i is not None and exp_i != st["current_stop_index"]) or (exp_r is not None and exp_r != st["run_id"]):
+            return _json(409, {"ok": False, "code": "STALE_STATE",
+                               "current_stop_index": st["current_stop_index"], "run_id": st["run_id"]})
+        result = self.service.advance_stop()
+        if self.on_result is not None:
+            try:
+                self.on_result(result)
+            except Exception:
+                pass
+        elif self.monitor is not None:
+            self.monitor.record(result, self.clock())
+        status = 200 if result["ok"] else _ERROR_STATUS.get(result["code"], 400)
+        return _json(status, result)
 
     def _topup(self, headers, body):
         denied = self._check_admin(headers)

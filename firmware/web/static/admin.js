@@ -18,6 +18,7 @@ let token = sessionStorage.getItem(TOKEN_KEY);
 let lastSeq = null;
 let selectedPid = null;
 let timer = null;
+let lastStatus = null;
 let statsSeq = null;     // 上次抓統計時的交易序號；有新交易才重新抓
 let statsDirty = true;
 
@@ -138,6 +139,10 @@ async function refresh() {
     else sub += "。按按鈕前往下一站";
     renderRoute(s, sub, riders);
     renderLoad(onBus, s.capacity);
+    lastStatus = s;
+    const adv = $("advance");
+    if (!adv.dataset.busy) adv.textContent = s.is_terminal ? "結束這一趟（終點清車）" : "前往下一站 " + s.stops[s.current_stop_index + 1];
+    adv.classList.toggle("terminal", s.is_terminal);
 
     const d = $("dropped");
     d.hidden = !(s.transactions_dropped > 0);
@@ -166,6 +171,41 @@ async function refresh() {
     setConn(false);
   }
 }
+
+// --- 網頁推站（和實體按鈕同一套規則） -------------------------------------
+$("advance").addEventListener("click", async () => {
+  const s = lastStatus;
+  if (!s) return;
+  const btn = $("advance");
+  if (s.is_terminal) {
+    const msg = s.on_board_count > 0
+      ? "車上還有 " + s.on_board_count + " 人沒有刷卡下車，結束這一趟會讓他們以終點 " + s.current_stop + " 站自動扣款。確定嗎？"
+      : "結束這一趟，回到第一站開始新的一趟？";
+    if (!confirm(msg)) return;
+  }
+  btn.dataset.busy = "1";
+  btn.disabled = true;
+  btn.textContent = "處理中…";
+  $("advance-msg").textContent = "";
+  try {
+    const r = await fetch("/api/station/advance", {
+      method: "POST",
+      headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
+      body: JSON.stringify({ expect_index: s.current_stop_index, expect_run: s.run_id }),
+    });
+    if (r.status === 401) { showLogin(ERROR_LABEL.UNAUTHORIZED); return; }
+    const data = await r.json();
+    if (data.code === "STALE_STATE") $("advance-msg").textContent = "站點剛剛已經變動（可能有人按了實體按鈕），畫面已更新，請確認後再按。";
+    else if (!data.ok) $("advance-msg").textContent = ERROR_LABEL[data.code] || ("推站失敗：" + data.code);
+    else if (data.code === "NEW_RUN" && data.auto_alighted) $("advance-msg").textContent = data.auto_alighted + " 人終點自動結算，已開始第 " + data.run_id + " 趟。";
+  } catch (e) {
+    $("advance-msg").textContent = "網路中斷，請等畫面更新後確認站點再按。";
+  } finally {
+    delete btn.dataset.busy;
+    btn.disabled = false;
+    await refresh();
+  }
+});
 
 // --- 擁擠度與營運統計 -----------------------------------------------------
 function renderLoad(onBus, capacity) {

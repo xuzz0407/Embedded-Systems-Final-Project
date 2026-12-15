@@ -169,7 +169,7 @@ class App:
         token = getattr(secrets, "ADMIN_TOKEN", "") if secrets else ""
         api = Api(self.service, token, "/web/static",
                   config.API_TRANSACTIONS_DEFAULT, config.API_TRANSACTIONS_MAX,
-                  self.monitor, time.ticks_ms)
+                  self.monitor, time.ticks_ms, self.on_result)
         server = HttpServer(api, config.HTTP_PORT, config.HTTP_MAX_REQUEST_BYTES,
                             config.HTTP_READ_TIMEOUT_MS, config.HTTP_MAX_CONNECTIONS)
         await server.start()
