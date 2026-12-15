@@ -12,6 +12,11 @@ const ERROR_LABEL = {
   REQUEST_ID_CONFLICT: "請求編號衝突，請重新送出",
   INVALID_JSON: "請求格式錯誤",
   SAVE_FAILED: "裝置儲存失敗，餘額未變更",
+  INVALID_TYPE: "票種不正確",
+  ENROLL_DUPLICATE: "這張卡已經註冊過了",
+  PASSENGER_LIMIT: "帳戶數已達上限",
+  NO_RECENT_UNKNOWN: "找不到 60 秒內刷過的陌生卡，請改用感應註冊",
+  ENROLL_NOT_AVAILABLE: "裝置不支援註冊",
 };
 
 let token = sessionStorage.getItem(TOKEN_KEY);
@@ -141,6 +146,7 @@ async function refresh() {
     renderLoad(onBus, s.capacity);
     lastStatus = s;
     renderAuto(s);
+    renderEnroll(s.enroll);
     const adv = $("advance");
     const autoOn = s.auto && s.auto.mode === "auto";
     if (!adv.dataset.busy) adv.textContent = s.is_terminal ? "結束這一趟（終點清車）"
@@ -382,13 +388,17 @@ function ago(ms) {
 function alertText(a) {
   const at = a.stop ? "在 " + a.stop + " 站" : "";
   switch (a.kind) {
-    case "UNKNOWN_CARD": return "未登錄的卡片 ****" + a.uid_last4 + " " + at + "感應";
+    case "UNKNOWN_CARD": return "未登錄的卡片 ****" + a.uid_last4 + " " + at + "感應" +
+      ({ NO_FURTHER_STOPS: "（終點站不能上車，沒有自動開戶）", PASSENGER_LIMIT: "（帳戶數已達上限，沒有自動開戶）" }[a.reason] || "");
     case "UNKNOWN_REPEAT": return "未登錄的卡片 ****" + a.uid_last4 + " 連續感應 " + a.count + " 次，可能是未註冊的卡或有人誤刷";
     case "READ_UNSTABLE": return "讀卡連續失敗 " + a.count + " 次，請檢查卡片位置或讀卡機";
     case "BLOCKED_LOW_BALANCE": return a.passenger_id + " 餘額 " + money(a.balance) + " 元，" + at + "被拒絕上車，至少需儲值 " + Math.max(1, -a.balance) + " 元";
     case "NEGATIVE_BALANCE": return a.passenger_id + " " + at + "下車扣 " + a.fare + " 元，餘額變成 " + money(a.balance) + " 元";
     case "REPEAT_TAP": return a.passenger_id + " " + at + "重複刷卡（已在車上，未扣款）";
     case "AUTO_ALIGHT": return a.passenger_id + " 沒有刷卡下車，終點自動結算 " + a.fare + " 元，餘額 " + money(a.balance) + " 元";
+    case "AUTO_ENROLLED": return "新卡 ****" + a.uid_last4 + " 第一次搭乘，自動開戶為 " + a.passenger_id + "（" + (TYPE_LABEL[a.passenger_type] || a.passenger_type) + "票，餘額 " + money(a.balance) + " 元）並" + at + "上車" + (a.last4_conflict ? "。注意：末 4 碼和其他卡相同，乘客頁無法查詢" : "");
+    case "ENROLLED": return "新卡 ****" + a.uid_last4 + " 已註冊為 " + a.passenger_id + "（" + (TYPE_LABEL[a.passenger_type] || a.passenger_type) + "票，餘額 " + a.balance + " 元）" + (a.last4_conflict ? "。注意：卡號末 4 碼和其他卡相同，乘客頁無法查詢" : "");
+    case "ENROLL_DUPLICATE": return "卡片 ****" + a.uid_last4 + " 已經是 " + a.passenger_id + "，不用重複註冊";
     case "SAVE_FAILED": return "存檔失敗，交易未完成" + (a.error ? "（" + a.error + "）" : "");
     default: return a.kind + (a.passenger_id ? " " + a.passenger_id : "");
   }
@@ -418,11 +428,108 @@ function renderAlerts(d) {
         });
         li.append(b);
       }
+      const lu = lastStatus && lastStatus.enroll && lastStatus.enroll.last_unknown_last4;
+      if ((a.kind === "UNKNOWN_CARD" || a.kind === "UNKNOWN_REPEAT") && lu && lu === a.uid_last4 && a.id === firstUnknownId(d.alerts)) {
+        const b = el("button", "註冊這張卡", "ghost-btn");
+        b.type = "button";
+        b.addEventListener("click", () => enrollLastUnknown());
+        li.append(b);
+      }
       if (lastAlertId !== null && a.id > lastAlertId) flash(li);
       return li;
     }));
   }
   lastAlertId = d.alerts.length ? d.alerts[0].id : lastAlertId;
+}
+
+function firstUnknownId(list) {
+  const u = list.find((x) => x.kind === "UNKNOWN_CARD" || x.kind === "UNKNOWN_REPEAT");
+  return u ? u.id : null;
+}
+
+// --- 註冊新卡 ---------------------------------------------------------------
+let enrollView = null;
+let enrollDeadline = null;
+let enrollFast = null;
+
+function enrollParams() {
+  return { type: $("en-type").value, balance: Number($("en-balance").value) };
+}
+
+function showEnrollMsg(text, ok) {
+  const m = $("en-msg");
+  m.textContent = text;
+  m.className = ok ? "ok" : "bad";
+}
+
+function enrollResultText(r) {
+  if (r.ok) return "已註冊為 " + r.passenger_id + "（卡號 ****" + r.uid_last4 + "，餘額 " + r.balance + " 元）。" +
+    (r.last4_conflict ? "注意：末 4 碼和其他卡相同，乘客頁無法用末 4 碼查詢。" : "現在就可以刷卡上車。");
+  if (r.code === "ENROLL_DUPLICATE") return "這張卡已經是 " + r.passenger_id + "，沒有重複註冊。";
+  return ERROR_LABEL[r.code] || ("註冊失敗：" + r.code);
+}
+
+let lastEnrollShown = null;
+function renderEnroll(v) {
+  const panel = $("enroll").parentElement;
+  panel.hidden = $("h-enroll").hidden = !v;
+  if (!v) return;
+  enrollView = v;
+  enrollDeadline = v.active ? Date.now() + v.remaining_ms : null;
+  $("en-cancel").hidden = !v.active;
+  $("en-btn").disabled = v.active;
+  if (v.active) tickEnroll();
+  else $("en-btn").textContent = "開始註冊，請在 30 秒內感應新卡";
+  const r = v.last_result;
+  const key = r ? JSON.stringify(r) : null;
+  if (r && key !== lastEnrollShown) { showEnrollMsg(enrollResultText(r), r.ok); lastEnrollShown = key; }
+  // 註冊中每秒更新一次，感應後馬上看到結果
+  if (v.active && !enrollFast) enrollFast = setInterval(refresh, 1000);
+  if (!v.active && enrollFast) { clearInterval(enrollFast); enrollFast = null; }
+}
+
+function tickEnroll() {
+  if (!enrollView || !enrollView.active) return;
+  const sec = Math.max(0, Math.ceil((enrollDeadline - Date.now()) / 1000));
+  $("en-btn").textContent = "請把新卡放到讀卡機上…（" + sec + " 秒）";
+}
+setInterval(tickEnroll, 250);
+
+async function postEnroll(path, payload) {
+  const r = await fetch(path, {
+    method: "POST",
+    headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
+    body: JSON.stringify(payload || {}),
+  });
+  if (r.status === 401) { showLogin(ERROR_LABEL.UNAUTHORIZED); return null; }
+  return r.json();
+}
+
+$("enroll").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  showEnrollMsg("", true);
+  try {
+    const data = await postEnroll("/api/enroll", enrollParams());
+    if (data && !data.ok) showEnrollMsg(ERROR_LABEL[data.code] || data.code, false);
+  } catch (e) { showEnrollMsg("網路中斷，請再試一次。", false); }
+  refresh();
+});
+
+$("en-cancel").addEventListener("click", async () => {
+  try { await postEnroll("/api/enroll/cancel"); } catch (e) { /* 逾時也會自動結束 */ }
+  showEnrollMsg("已取消註冊。", true);
+  refresh();
+});
+
+async function enrollLastUnknown() {
+  const p = enrollParams();
+  const typeLabel = TYPE_LABEL[p.type] || p.type;
+  if (!confirm("把剛剛刷過的陌生卡註冊為「" + typeLabel + "票」、初始餘額 " + p.balance + " 元？（票種與餘額可在「註冊新卡」欄位修改）")) return;
+  try {
+    const data = await postEnroll("/api/enroll", Object.assign({ use_last_unknown: true }, p));
+    if (data) showEnrollMsg(enrollResultText(data), data.ok);
+  } catch (e) { showEnrollMsg("網路中斷，請再試一次。", false); }
+  refresh();
 }
 
 $("alerts-clear").addEventListener("click", async () => {

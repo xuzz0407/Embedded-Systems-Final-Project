@@ -112,6 +112,22 @@
           </form>
           <p id="tp-msg" role="status"></p>
         </div>
+
+        <h2 id="h-enroll">註冊新卡</h2>
+        <div class="panel">
+          <form id="enroll">
+            <label for="en-type">票種</label>
+            <select id="en-type">
+              <option value="regular">一般票</option>
+              <option value="student">學生票</option>
+            </select>
+            <label for="en-balance">初始餘額（元）</label>
+            <input id="en-balance" type="number" min="0" step="1" inputmode="numeric" value="100" required>
+            <button type="submit" id="en-btn" class="primary">開始註冊，請在 30 秒內感應新卡</button>
+            <button type="button" id="en-cancel" class="link" hidden>取消註冊</button>
+          </form>
+          <p id="en-msg" role="status"></p>
+        </div>
       </section>
     </div>
 

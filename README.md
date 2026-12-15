@@ -141,10 +141,15 @@ micropython tests/host/run_mp.py      # MicroPython unix port（不需 pytest）
 | POST | `/api/topup` | `X-Admin-Token` | 模擬儲值 |
 | GET | `/api/stats` | `X-Admin-Token` | 營運統計：起訖點矩陣（`od` 自己刷卡下車、`od_auto` 終點自動結算）、各站上下車人次、車資收入、趟數、尖峰載客、容量 |
 | POST | `/api/stats/reset` | `X-Admin-Token` | 營運統計歸零（餘額與交易紀錄不受影響） |
+| POST | `/api/enroll` | `X-Admin-Token` | 註冊新卡：`{"type", "balance"}` 開啟 30 秒註冊模式（下一張感應的卡開戶）；加 `"use_last_unknown": true` 直接註冊 60 秒內刷過的陌生卡 |
+| POST | `/api/enroll/cancel` | `X-Admin-Token` | 取消註冊模式 |
 | POST | `/api/auto` | `X-Admin-Token` | 自動行駛切換：`{"mode": "auto"\|"manual"}` 或 `{"paused": true\|false}`；目前狀態在 `/api/status` 的 `auto` 欄位 |
 | POST | `/api/station/advance` | `X-Admin-Token` | 網頁推站，等同按一次實體按鈕（終點時＝終點清車）；可帶 `{"expect_index", "expect_run"}` 防止重送多推一站（不符回 409 `STALE_STATE`） |
 | GET | `/api/alerts` | `X-Admin-Token` | 異常與提醒：各結果代碼次數、最近 20 筆規則式提醒（只存 RAM，重開機清空） |
 | POST | `/api/alerts/clear` | `X-Admin-Token` | 清除提醒 |
+
+陌生卡第一次刷卡會自動開戶並上車（`AUTO_ENROLL_UNKNOWN`，一般票、初始餘額 `AUTO_ENROLL_BALANCE` = 0），
+開戶與上車在同一次存檔完成，失敗則整筆還原；終點站或帳戶數達 `MAX_PASSENGERS` 時不開戶。交易類型多一種 `ENROLL`（金額＝初始餘額）。
 
 營運統計存在快照的 `stats` 欄位，大小只和站數有關，不隨交易筆數成長；和交易在同一次存檔內更新，存檔失敗時一起回滾。
 舊快照沒有 `stats` 時開機自動從 0 開始，不需要刪資料。擁擠度依 `BUS_CAPACITY`（目前 3）計算，只計已刷卡上車的人，

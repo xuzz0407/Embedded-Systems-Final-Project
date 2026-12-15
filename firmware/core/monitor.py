@@ -67,7 +67,7 @@ class Monitor:
             if u[1] == self.repeat_n:
                 self._add(now_ms, WARN, "UNKNOWN_REPEAT", uid_last4=tail, count=u[1], stop=stop)
             elif u[1] == 1:
-                self._add(now_ms, INFO, "UNKNOWN_CARD", uid_last4=tail, stop=stop)
+                self._add(now_ms, INFO, "UNKNOWN_CARD", uid_last4=tail, stop=stop, reason=result.get("reason"))
         elif code == "INVALID_UID":
             r = self._read_err
             if r is not None and self._within(now_ms, r[1]):
@@ -91,6 +91,16 @@ class Monitor:
                 level = WARN if a["balance"] < 0 else INFO
                 self._add(now_ms, level, "AUTO_ALIGHT", passenger_id=a["passenger_id"],
                           fare=a["fare"], balance=a["balance"], stop=result.get("terminal_stop"))
+        elif code == "BOARDED" and result.get("enrolled"):
+            self._add(now_ms, INFO, "AUTO_ENROLLED", passenger_id=pid, uid_last4=result.get("uid_last4"),
+                      passenger_type=result.get("passenger_type"), balance=result.get("balance"),
+                      last4_conflict=result.get("last4_conflict", False), stop=stop)
+        elif code == "ENROLLED":
+            self._add(now_ms, INFO, "ENROLLED", passenger_id=pid, uid_last4=result.get("uid_last4"),
+                      passenger_type=result.get("passenger_type"), balance=result.get("balance"),
+                      last4_conflict=result.get("last4_conflict", False))
+        elif code == "ENROLL_DUPLICATE":
+            self._add(now_ms, INFO, "ENROLL_DUPLICATE", passenger_id=pid, uid_last4=result.get("uid_last4"))
         elif code in _SYSTEM_ERRORS:
             self._add(now_ms, ERROR, code, passenger_id=pid, stop=stop, error=result.get("error"))
 

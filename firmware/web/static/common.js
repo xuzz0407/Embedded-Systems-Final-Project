@@ -4,7 +4,7 @@
 
 const POLL_MS = 3000;
 const TYPE_LABEL = { regular: "一般", student: "學生" };
-const TX_LABEL = { BOARD: "上車", ALIGHT: "下車", FARE: "扣款", TOPUP: "儲值" };
+const TX_LABEL = { BOARD: "上車", ALIGHT: "下車", FARE: "扣款", TOPUP: "儲值", ENROLL: "開卡" };
 const BUS_SVG =
   '<svg class="bus" viewBox="0 0 40 28" aria-hidden="true">' +
   '<rect x="1" y="1" width="38" height="21" rx="4" fill="var(--bus)" stroke="var(--ink)" stroke-width="2"/>' +

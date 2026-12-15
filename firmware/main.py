@@ -19,6 +19,7 @@ import config
 from core.transaction import TicketingService
 from core.monitor import Monitor
 from core.autopilot import AutoPilot
+from core.enroll import Enrollment
 from storage.repository import JsonRepository
 
 try:
@@ -36,6 +37,7 @@ class App:
         repo = JsonRepository(config.DATA_DIR, config.SNAPSHOT_NAME)
         self.service = TicketingService(repo, config)
         self.monitor = Monitor()  # 異常提醒，只存 RAM
+        self.enroll = Enrollment(getattr(config, "ENROLL_TIMEOUT_MS", 30000))
         self.autopilot = AutoPilot(getattr(config, "AUTO_DWELL_MS", 8000), getattr(config, "AUTO_EXTEND_MS", 3000),
                                    getattr(config, "AUTO_MAX_DWELL_MS", 20000),
                                    enabled=getattr(config, "AUTO_MODE_DEFAULT", False))
@@ -109,7 +111,18 @@ class App:
         while True:
             uid = self.rfid.poll()
             if uid is not None:
-                self.on_result(self.service.tap(uid))
+                now = time.ticks_ms()
+                params = self.enroll.take(now)
+                if params is not None:
+                    # 註冊模式：這張卡用來開新帳戶，不當成乘車刷卡
+                    result = self.service.enroll(uid, params[0], params[1])
+                    self.enroll.last_result = result
+                    self.enroll.forget_unknown()
+                else:
+                    result = self.service.tap(uid)
+                    if result.get("code") == "UNKNOWN_CARD":
+                        self.enroll.note_unknown(uid, now)
+                self.on_result(result)
             await asyncio.sleep_ms(config.RFID_POLL_MS)
 
     async def button_task(self):
@@ -126,7 +139,8 @@ class App:
         while True:
             try:
                 now = time.ticks_ms()
-                self.display.tick(now, self.service.status(), self.wifi_ip, self.autopilot.oled_line(now))
+                line = self.enroll.oled_line(now) or self.autopilot.oled_line(now)
+                self.display.tick(now, self.service.status(), self.wifi_ip, line)
             except Exception as e:
                 log("display error:", e)
             await asyncio.sleep_ms(100)
@@ -186,7 +200,7 @@ class App:
         token = getattr(secrets, "ADMIN_TOKEN", "") if secrets else ""
         api = Api(self.service, token, "/web/static",
                   config.API_TRANSACTIONS_DEFAULT, config.API_TRANSACTIONS_MAX,
-                  self.monitor, time.ticks_ms, self.on_result, self.autopilot)
+                  self.monitor, time.ticks_ms, self.on_result, self.autopilot, self.enroll)
         server = HttpServer(api, config.HTTP_PORT, config.HTTP_MAX_REQUEST_BYTES,
                             config.HTTP_READ_TIMEOUT_MS, config.HTTP_MAX_CONNECTIONS)
         await server.start()
