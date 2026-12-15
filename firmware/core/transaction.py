@@ -31,7 +31,14 @@ _STATS_MATRICES = ("od", "od_auto")
 _STATS_VECTORS = ("board", "alight")
 
 
-def new_stats(n_stops, since_seq=1):
+MAX_RECENT_RUNS = 5
+
+
+def new_run_summary(run_id):
+    return {"run_id": run_id, "board": 0, "alight": 0, "auto": 0, "revenue": 0}
+
+
+def new_stats(n_stops, since_seq=1, run_id=1):
     return {
         "od": [[0] * n_stops for _ in range(n_stops)],       # 自己刷卡下車：od[上車站][下車站]
         "od_auto": [[0] * n_stops for _ in range(n_stops)],  # 終點清車自動結算
@@ -41,6 +48,8 @@ def new_stats(n_stops, since_seq=1):
         "runs": 0,          # 完成的趟數（終點按按鈕開新一趟時 +1）
         "peak_load": 0,     # 車上同時最多人數
         "since_seq": since_seq,  # 統計從哪個交易序號開始（歸零後會變）
+        "cur_run": new_run_summary(run_id),  # 目前這一趟的摘要
+        "recent_runs": [],                   # 最近 MAX_RECENT_RUNS 趟的摘要（舊到新），建立後不再修改
     }
 
 
@@ -70,6 +79,8 @@ def _copy_stats(stats):
         v = stats[k]
         if k in _STATS_MATRICES:
             out[k] = [list(row) for row in v]
+        elif isinstance(v, dict):
+            out[k] = dict(v)
         elif isinstance(v, list):
             out[k] = list(v)
         else:
@@ -115,9 +126,15 @@ class TicketingService:
             self.state = loaded
             self.restored = True
             n = len(loaded["route"]["stop_ids"])
+            run_id = loaded["route"]["run_id"]
             if not _stats_ok(loaded.get("stats"), n):
                 # 舊快照（或站數不符）：統計從 0 開始，下一次寫入時一起保存。
-                loaded["stats"] = new_stats(n, loaded.get("next_seq", 1))
+                loaded["stats"] = new_stats(n, loaded.get("next_seq", 1), run_id)
+            stats = loaded["stats"]
+            if not isinstance(stats.get("cur_run"), dict):
+                stats["cur_run"] = new_run_summary(run_id)
+            if not isinstance(stats.get("recent_runs"), list):
+                stats["recent_runs"] = []
         else:
             self.state = self._initial_state(settings)
             self.restored = False
@@ -142,7 +159,7 @@ class TicketingService:
             "next_trip_seq": 1,
             "request_results": {},
             "request_order": [],
-            "stats": new_stats(len(_get(settings, "STOP_IDS"))),
+            "stats": new_stats(len(_get(settings, "STOP_IDS")), 1, 1),
         }
 
     def _backup(self):
@@ -203,7 +220,9 @@ class TicketingService:
     def _settle(self, p, trip):
         """扣車資並結束行程。允許負餘額時可扣到負數；否則呼叫前需確認餘額足夠。"""
         p["balance"] -= trip["fare"]
-        self.state["stats"]["revenue"] += trip["fare"]
+        stats = self.state["stats"]
+        stats["revenue"] += trip["fare"]
+        stats["cur_run"]["revenue"] += trip["fare"]
         tx = self._add_tx(TX_FARE, p["id"], trip["trip_id"], -trip["fare"], p["balance"], trip["alighting_stop"])
         del self.state["active_trips"][p["id"]]
         return tx
@@ -222,7 +241,7 @@ class TicketingService:
         route = st["route"]
         stop = station_mod.current_stop(route)
         if p is None:
-            return _result(False, "UNKNOWN_CARD", stop=stop)
+            return _result(False, "UNKNOWN_CARD", stop=stop, uid_last4=uid[-4:])
 
         pid = p["id"]
         base = {"passenger_id": pid, "passenger_type": p["type"], "stop": stop,
@@ -252,6 +271,7 @@ class TicketingService:
             tx = self._add_tx(TX_BOARD, p["id"], trip_id, 0, p["balance"], base["stop"])
             stats = st["stats"]
             stats["board"][idx] += 1
+            stats["cur_run"]["board"] += 1
             load = trip_mod.on_board_count(st["active_trips"])
             if load > stats["peak_load"]:
                 stats["peak_load"] = load
@@ -289,6 +309,7 @@ class TicketingService:
             stats = st["stats"]
             stats["od"][trip["boarding_index"]][idx] += 1
             stats["alight"][idx] += 1
+            stats["cur_run"]["alight"] += 1
             if self.allow_negative or p["balance"] >= fare:
                 tx = self._settle(p, trip)
                 return _result(True, "ALIGHTED", fare=fare, balance=p["balance"],
@@ -358,15 +379,21 @@ class TicketingService:
                 stats = st["stats"]
                 stats["od_auto"][trip["boarding_index"]][terminal_idx] += 1
                 stats["alight"][terminal_idx] += 1
+                stats["cur_run"]["auto"] += 1
                 if self.allow_negative or p["balance"] >= fare:
                     self._settle(p, trip)
                 else:
                     trip["status"] = trip_mod.PENDING
                 auto.append({"passenger_id": pid, "fare": fare, "balance": p["balance"]})
+            stats = st["stats"]
+            stats["runs"] += 1
+            stats["recent_runs"].append(stats["cur_run"])
+            while len(stats["recent_runs"]) > MAX_RECENT_RUNS:
+                stats["recent_runs"].pop(0)
             route["current_stop_index"] = 0
             route["run_id"] += 1
-            st["stats"]["runs"] += 1
-            return _result(True, "NEW_RUN", stop=station_mod.current_stop(route),
+            stats["cur_run"] = new_run_summary(route["run_id"])
+            return _result(True, "NEW_RUN", stop=station_mod.current_stop(route), terminal_stop=terminal_stop,
                            run_id=route["run_id"], terminal=False,
                            auto_alighted=len(auto), auto_alight=auto)
         return self._apply(mutate_new_run)
@@ -425,7 +452,7 @@ class TicketingService:
         st = self.state
 
         def mutate():
-            st["stats"] = new_stats(len(st["route"]["stop_ids"]), st["next_seq"])
+            st["stats"] = new_stats(len(st["route"]["stop_ids"]), st["next_seq"], st["route"]["run_id"])
             return _result(True, "STATS_RESET", since_seq=st["next_seq"])
 
         return self._apply(mutate)
@@ -454,6 +481,7 @@ class TicketingService:
         st = self.state
         s = st["stats"]
         out = _copy_stats(s)
+        out["recent_runs"] = [dict(r) for r in s["recent_runs"]]
         out["stops"] = list(st["route"]["stop_ids"])
         out["capacity"] = self.capacity
         out["on_board_count"] = trip_mod.on_board_count(st["active_trips"])

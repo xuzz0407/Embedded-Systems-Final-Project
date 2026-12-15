@@ -159,6 +159,7 @@ async function refresh() {
       statsSeq = s.last_sequence;
       statsDirty = false;
     }
+    renderAlerts(await getJson("/api/alerts", h));
     setConn(true);
   } catch (e) {
     if (e.status === 401 || e.status === 403) { showLogin(ERROR_LABEL[e.code] || "請重新登入"); return; }
@@ -252,8 +253,91 @@ function renderStats(d) {
     return row;
   }));
 
+  // 最近班次：進行中的一趟在最上面
+  const runHead = el("tr");
+  ["趟次", "上車", "刷卡下車", "終點自動", "收入"].forEach((t) => runHead.append(el("th", t)));
+  const runRows = [runHead];
+  const runs = [Object.assign({ live: true }, d.cur_run)].concat(d.recent_runs.slice().reverse());
+  runs.forEach((r) => {
+    const tr = el("tr", null, r.live ? "live" : "");
+    tr.append(el("td", "第 " + r.run_id + " 趟" + (r.live ? "（進行中）" : "")),
+      el("td", r.board, "num"), el("td", r.alight, "num"),
+      el("td", r.auto, "num" + (r.auto ? " auto" : "")), el("td", money(r.revenue) + " 元", "num"));
+    runRows.push(tr);
+  });
+  $("runs").replaceChildren(...runRows);
+
   $("stats-note").textContent = "統計自交易 #" + d.since_seq + " 起累計，只計已刷卡的乘客，屬模擬營運資料。";
 }
+
+// --- 異常與提醒 ------------------------------------------------------------
+const COUNT_LABEL = [
+  ["UNKNOWN_CARD", "未登錄卡"], ["LOW_BALANCE", "餘額不足被拒"], ["ALREADY_BOARDED", "重複刷卡"],
+  ["INVALID_UID", "讀卡錯誤"], ["SAVE_FAILED", "存檔失敗"],
+];
+let lastAlertId = null;
+
+function ago(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 5) return "剛剛";
+  if (s < 60) return s + " 秒前";
+  if (s < 3600) return Math.floor(s / 60) + " 分鐘前";
+  return Math.floor(s / 3600) + " 小時前";
+}
+
+function alertText(a) {
+  const at = a.stop ? "在 " + a.stop + " 站" : "";
+  switch (a.kind) {
+    case "UNKNOWN_CARD": return "未登錄的卡片 ****" + a.uid_last4 + " " + at + "感應";
+    case "UNKNOWN_REPEAT": return "未登錄的卡片 ****" + a.uid_last4 + " 連續感應 " + a.count + " 次，可能是未註冊的卡或有人誤刷";
+    case "READ_UNSTABLE": return "讀卡連續失敗 " + a.count + " 次，請檢查卡片位置或讀卡機";
+    case "BLOCKED_LOW_BALANCE": return a.passenger_id + " 餘額 " + money(a.balance) + " 元，" + at + "被拒絕上車，至少需儲值 " + Math.max(1, -a.balance) + " 元";
+    case "NEGATIVE_BALANCE": return a.passenger_id + " " + at + "下車扣 " + a.fare + " 元，餘額變成 " + money(a.balance) + " 元";
+    case "REPEAT_TAP": return a.passenger_id + " " + at + "重複刷卡（已在車上，未扣款）";
+    case "AUTO_ALIGHT": return a.passenger_id + " 沒有刷卡下車，終點自動結算 " + a.fare + " 元，餘額 " + money(a.balance) + " 元";
+    case "SAVE_FAILED": return "存檔失敗，交易未完成" + (a.error ? "（" + a.error + "）" : "");
+    default: return a.kind + (a.passenger_id ? " " + a.passenger_id : "");
+  }
+}
+
+function renderAlerts(d) {
+  $("alert-counts").replaceChildren(...COUNT_LABEL.map(([code, label]) => {
+    const n = d.counts[code] || 0;
+    const li = el("li", label + " ", n ? "on" : "");
+    li.append(el("b", n));
+    return li;
+  }));
+  if (!d.alerts.length) {
+    $("alerts").replaceChildren(el("li", "目前沒有異常。", "empty"));
+  } else {
+    $("alerts").replaceChildren(...d.alerts.map((a) => {
+      const li = el("li", null, "lv-" + a.level);
+      li.append(el("span", { info: "提醒", warn: "注意", error: "錯誤" }[a.level] || a.level, "lv"),
+        el("span", alertText(a), "msg"), el("span", ago(a.age_ms), "age"));
+      if (a.kind === "BLOCKED_LOW_BALANCE" || a.kind === "NEGATIVE_BALANCE") {
+        const b = el("button", "去儲值", "ghost-btn");
+        b.type = "button";
+        b.addEventListener("click", () => {
+          selectPassenger(a.passenger_id);
+          $("tp-amount").value = Math.max(50, Math.ceil(-a.balance / 50) * 50);
+          $("tp-amount").scrollIntoView({ block: "center" });
+        });
+        li.append(b);
+      }
+      if (lastAlertId !== null && a.id > lastAlertId) flash(li);
+      return li;
+    }));
+  }
+  lastAlertId = d.alerts.length ? d.alerts[0].id : lastAlertId;
+}
+
+$("alerts-clear").addEventListener("click", async () => {
+  try {
+    const r = await fetch("/api/alerts/clear", { method: "POST", headers: authHeaders() });
+    if (r.status === 401) { showLogin(ERROR_LABEL.UNAUTHORIZED); return; }
+  } catch (e) { /* 下一輪更新會再試 */ }
+  refresh();
+});
 
 $("stats-reset").addEventListener("click", async () => {
   if (!confirm("確定要把營運統計歸零嗎？乘客餘額和交易紀錄不受影響。")) return;
