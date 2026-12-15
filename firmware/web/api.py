@@ -102,6 +102,7 @@ class Api:
             if method != "GET":
                 return _error(405, "METHOD_NOT_ALLOWED")
             st = self.service.status()
+            st["forecast_next"] = self.service.forecast_next()  # 下一站上下車預測（統計預測停站）
             if self.autopilot is not None:
                 st["auto"] = self.autopilot.view(self.clock(), len(st["stops"]))
             if self.enroll is not None:
