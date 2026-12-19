@@ -159,10 +159,6 @@ async function refresh() {
       : (autoOn ? "立刻發車 → " : "前往下一站 ") + s.stops[s.current_stop_index + 1];
     adv.classList.toggle("terminal", s.is_terminal);
 
-    const d = $("dropped");
-    d.hidden = !(s.transactions_dropped > 0);
-    if (!d.hidden) d.textContent = "已達保存上限，最舊的 " + s.transactions_dropped + " 筆已移除";
-
     renderPassengers(pax, isNew && txs[0] ? txs[0].passenger_id : null);
     renderTxTable($("tx"), txs, "還沒有交易。刷卡上車後會出現在這裡。");
     const ev = describe(txs);
