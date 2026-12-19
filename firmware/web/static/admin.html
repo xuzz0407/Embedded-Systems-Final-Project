@@ -35,20 +35,26 @@
       <button type="button" class="tab" role="tab" data-tab="stats" aria-selected="false">營運統計</button>
     </nav>
     <section id="s-route" class="route" aria-labelledby="h-route">
-      <h1 id="h-route"><span id="now-label">目前停靠</span> <span id="now-stop" class="now-stop">—</span></h1>
-      <p id="route-sub" class="route-sub">　</p>
-      <div class="advance-row">
-        <button type="button" id="advance" class="primary advance-btn">前往下一站</button>
-        <button type="button" id="auto-toggle" class="ghost-btn" hidden>自動行駛：開</button>
-        <button type="button" id="auto-pause" class="ghost-btn" hidden>暫停</button>
-        <span id="auto-info" class="auto-info" hidden></span>
-        <span id="advance-msg" class="advance-msg" role="status"></span>
-      </div>
-      <p id="forecast" class="forecast" hidden></p>
-      <div id="load" class="load" hidden>
-        <span class="load-label">載客</span>
-        <div class="load-bar" role="img" id="load-bar" aria-label="載客量"><i id="load-fill"></i></div>
-        <span id="load-text" class="load-text"></span>
+      <div class="adm-head">
+        <div class="adm-stop">
+          <h1 id="h-route"><span id="now-label">目前停靠</span> <span id="now-stop" class="now-stop">—</span></h1>
+          <p id="route-sub" class="route-sub">　</p>
+        </div>
+        <div class="adm-ctrl">
+          <div class="advance-row">
+            <button type="button" id="advance" class="primary advance-btn">前往下一站</button>
+            <button type="button" id="auto-toggle" class="ghost-btn" hidden>自動行駛：開</button>
+            <button type="button" id="auto-pause" class="ghost-btn" hidden>暫停</button>
+            <span id="auto-info" class="auto-info" hidden></span>
+            <span id="advance-msg" class="advance-msg" role="status"></span>
+          </div>
+          <p id="forecast" class="forecast" hidden></p>
+          <div id="load" class="load" hidden>
+            <span class="load-label">載客</span>
+            <div class="load-bar" role="img" id="load-bar" aria-label="載客量"><i id="load-fill"></i></div>
+            <span id="load-text" class="load-text"></span>
+          </div>
+        </div>
       </div>
       <div class="line-wrap"><ol id="stops" class="line" aria-label="站點"></ol></div>
       <p id="dropped" class="warn" hidden></p>

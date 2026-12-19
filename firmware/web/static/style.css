@@ -387,3 +387,12 @@ main > .split .panel { order: 0; }
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); margin: 20px 0 0; position: sticky; top: 0; background: var(--paper); z-index: 5; overflow-x: auto; }
 .tab { font: inherit; font-weight: 700; color: var(--muted); background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 16px; cursor: pointer; white-space: nowrap; }
 .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--line); }
+
+/* 站務頁：站名大字左邊，操作按鈕與載客在右邊 */
+.adm-head { display: grid; grid-template-columns: 360px minmax(0, 1fr); column-gap: 40px; align-items: end; }
+.adm-ctrl { padding-bottom: 2px; }
+.adm-ctrl .advance-row { margin-top: 0; }
+@media (max-width: 900px) {
+  .adm-head { display: block; }
+  .adm-ctrl .advance-row { margin-top: 12px; }
+}
