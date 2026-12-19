@@ -349,10 +349,10 @@ button.link { background: none; border: 0; padding: 0; margin-top: 10px; color: 
 .meter.busy i { background: var(--bus); }
 .meter.full i { background: var(--minus); }
 #lookup-msg:empty { margin: 0; min-height: 0; }
-.facts { grid-template-columns: minmax(0, 440px) minmax(0, 440px); justify-content: center; gap: 48px; }
-.meter { max-width: 240px; }
-main > .route > h1 { max-width: 928px; margin-left: auto; margin-right: auto; }
-main > .split { grid-template-columns: minmax(0, 440px) minmax(0, 440px); justify-content: center; column-gap: 48px; }
+.facts { grid-template-columns: repeat(2, minmax(0, 220px)); justify-content: center; gap: 64px; }
+.meter { max-width: 200px; }
+main > .route > h1 { max-width: 824px; margin-left: auto; margin-right: auto; }
+main > .split { grid-template-columns: minmax(0, 400px) minmax(0, 400px); justify-content: center; column-gap: 24px; }
 @media (max-width: 640px) {
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   main > .split { grid-template-columns: 1fr; }
