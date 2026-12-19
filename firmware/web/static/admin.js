@@ -81,7 +81,7 @@ function describe(txs) {
   if (t.type === "FARE") {
     const alighted = prev && prev.type === "ALIGHT" && prev.trip_id === t.trip_id;
     let head = alighted ? who + " 在 " + t.stop_id + " 站下車，扣 " : who + " 補扣先前車資 ";
-    if (alighted && prev.auto) head = who + " 未刷卡下車，終點自動結算，扣 ";
+    if (t.auto || (alighted && prev.auto)) head = who + " 未刷卡下車，終點自動結算，扣 ";
     return { text: head + -t.amount + " 元，餘額 " + money(t.balance_after) + " 元", ok: t.balance_after >= 0 };
   }
   if (t.type === "ALIGHT" && t.auto) return { text: who + " 未刷卡下車，終點自動結算，餘額不足，車資待結算", ok: false };

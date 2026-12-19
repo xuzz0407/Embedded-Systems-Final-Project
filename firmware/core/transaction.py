@@ -438,6 +438,7 @@ class TicketingService:
                 stats["cur_run"]["auto"] += 1
                 if self.allow_negative or p["balance"] >= fare:
                     fare_tx = self._settle(p, trip)
+                    fare_tx["auto"] = True  # 網頁據此標示「終點自動扣款」
                     at = st["auto_trips"]
                     at.append({"trip_id": trip["trip_id"], "passenger_id": pid, "type": p["type"],
                                "run_id": trip["run_id"], "boarding_index": trip["boarding_index"],

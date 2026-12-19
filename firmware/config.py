@@ -92,6 +92,9 @@ MIN_BOARDING_BALANCE = 0
 ALLOW_NEGATIVE_BALANCE = True
 # 只在 ALLOW_NEGATIVE_BALANCE = False 時有作用：儲值後自動補扣 PENDING 車資。
 SETTLE_PENDING_ON_TOPUP = True
+# 低餘額提醒：刷卡成功後餘額低於此值，OLED 多顯示一行 LOW BAL 提醒乘客儲值
+# （只提醒、不擋人）。設為 0 或負數則關閉。
+LOW_BALANCE_WARN = 30     # [暫定] 2026-12-19 使用者同意加入，門檻 30
 
 # ---------------------------------------------------------------------------
 # 儲值限制（規格 4.4 節要求「合理上限」，數字未定）

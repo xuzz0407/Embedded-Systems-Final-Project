@@ -2,7 +2,7 @@
 from drivers.rfid import CardPresenceTracker, RfidReader
 from drivers.feedback import ButtonDebouncer
 from drivers.display import idle_lines, result_lines, Display, MAX_COLS
-from helpers import make_service, UID1
+from helpers import make_service, UID1, UID3
 
 
 def test_card_held_counts_once():
@@ -109,3 +109,34 @@ def test_display_returns_to_idle_and_skips_redundant_redraw():
     assert oled.texts[0] == "BOARD OK"
     d.tick(3300, svc.status())
     assert oled.texts[0].startswith("BUS")
+
+
+def test_low_balance_line_on_successful_tap():
+    from drivers.display import low_balance_line
+    svc = make_service()
+    r = svc.tap(UID3)  # P003 餘額 20，上車成功
+    assert r["code"] == "BOARDED"
+    lines = result_lines(r, 30)
+    assert "BAL: 20" in lines and "LOW BAL (<30)" in lines
+    assert lines.index("LOW BAL (<30)") == lines.index("BAL: 20") + 1
+    assert all(len(x) <= MAX_COLS for x in lines)
+    # 門檻 0（關閉）或未傳門檻時不顯示
+    assert "LOW BAL (<30)" not in result_lines(r)
+    assert low_balance_line(r, 0) is None
+    # 餘額剛好等於門檻不提醒
+    assert low_balance_line({"ok": True, "code": "ALIGHTED", "balance": 30}, 30) is None
+    # 負餘額下車也提醒
+    assert low_balance_line({"ok": True, "code": "ALIGHTED", "balance": -5}, 30) == "LOW BAL (<30)"
+    # 被拒絕（LOW_BALANCE）或非刷卡結果不重複提醒
+    assert low_balance_line({"ok": False, "code": "LOW_BALANCE", "balance": -5}, 30) is None
+    assert low_balance_line({"ok": True, "code": "TOPPED_UP", "balance": 10}, 30) is None
+
+
+def test_display_shows_low_balance_with_threshold():
+    svc = make_service()
+    oled = FakeOled()
+    d = Display(oled, result_ms=3000, low_balance=30)
+    d.show_result(svc.tap(UID1), 0)   # 餘額 100
+    assert not any(s.startswith("LOW BAL") for s in oled.texts)
+    d.show_result(svc.tap(UID3), 10)  # 餘額 20
+    assert "LOW BAL (<30)" in oled.texts

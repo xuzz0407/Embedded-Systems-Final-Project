@@ -75,7 +75,23 @@ def idle_lines(status, wifi_ip=None, auto_line=None, forecast_line=None):
     return [_fit(x) for x in lines[:8]]
 
 
-def result_lines(result):
+# 低餘額提醒只用在這些「刷卡成功、乘客會看螢幕」的結果。
+_LOW_BAL_CODES = ("BOARDED", "ALIGHTED", "PENDING_SETTLED")
+
+
+def low_balance_line(result, threshold):
+    """刷卡成功且餘額低於 threshold 時回傳 'LOW BAL (<30)'，否則回傳 None。"""
+    if not threshold or threshold <= 0:
+        return None
+    if not result.get("ok") or result.get("code") not in _LOW_BAL_CODES:
+        return None
+    bal = result.get("balance")
+    if bal is None or bal >= threshold:
+        return None
+    return "LOW BAL (<%d)" % threshold
+
+
+def result_lines(result, low_balance=0):
     code = result.get("code", "")
     lines = [_TITLES.get(code, code)]
     if result.get("passenger_id"):
@@ -89,6 +105,9 @@ def result_lines(result):
         lines.append("FARE: %d" % result["fare"])
     if result.get("balance") is not None:
         lines.append("BAL: %d" % result["balance"])
+        low = low_balance_line(result, low_balance)
+        if low:
+            lines.append(low)
     if result.get("enrolled"):
         lines.append("NEW CARD")
     if result.get("full"):
@@ -99,10 +118,12 @@ def result_lines(result):
 
 
 class Display:
-    def __init__(self, device, result_ms=3000):
-        """device：具 fill/text/show 方法的 framebuf 物件（drivers.sh1106.SH1106）。"""
+    def __init__(self, device, result_ms=3000, low_balance=0):
+        """device：具 fill/text/show 方法的 framebuf 物件（drivers.sh1106.SH1106）。
+        low_balance：低餘額提醒門檻（config.LOW_BALANCE_WARN），0 表示不提醒。"""
         self.device = device
         self.result_ms = result_ms
+        self.low_balance = low_balance
         self.result = None
         self.result_at = 0
         self._last_lines = None
@@ -120,7 +141,7 @@ class Display:
     def show_result(self, result, now_ms):
         self.result = result
         self.result_at = now_ms
-        self._draw(result_lines(result))
+        self._draw(result_lines(result, self.low_balance))
 
     def tick(self, now_ms, status, wifi_ip=None, auto_line=None, forecast_line=None):
         if self.result is not None and ticks_diff(now_ms, self.result_at) < self.result_ms:
