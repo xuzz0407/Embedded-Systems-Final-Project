@@ -161,7 +161,7 @@ async function refresh() {
 
     const d = $("dropped");
     d.hidden = !(s.transactions_dropped > 0);
-    if (!d.hidden) d.textContent = "交易紀錄已達保存上限，最舊的 " + s.transactions_dropped + " 筆已移除。";
+    if (!d.hidden) d.textContent = "已達保存上限，最舊的 " + s.transactions_dropped + " 筆已移除";
 
     renderPassengers(pax, isNew && txs[0] ? txs[0].passenger_id : null);
     renderTxList($("tx"), txs, "還沒有交易。刷卡上車後會出現在這裡。", true);
@@ -260,8 +260,10 @@ function renderEta(s) {
 }
 
 // 統計預測停站：依起訖點統計預測下一站上下車人數
+// 0 或整數不顯示小數點（0.0 → 0、2.0 → 2），其餘保留一位小數
 function fmtPeople(x) {
-  return (Math.round(x * 10) / 10).toFixed(1) + " 人";
+  const r = Math.round(x * 10) / 10;
+  return (r % 1 === 0 ? String(r) : r.toFixed(1)) + " 人";
 }
 
 function renderForecast(s) {
