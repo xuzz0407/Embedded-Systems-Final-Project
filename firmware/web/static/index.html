@@ -36,7 +36,6 @@
                  placeholder="例如 C156" maxlength="4" minlength="4" pattern="[0-9A-Fa-f]{4}" required>
           <button type="submit" class="primary">查詢</button>
         </div>
-        <p class="hint">刷卡時，車上螢幕會顯示「CARD」加上 4 碼，例如 CARD C156。查過一次後，這支手機會記住。</p>
         <p id="lookup-msg" class="bad-text" role="status"></p>
       </form>
       <div id="mycard" hidden>
@@ -59,13 +58,11 @@
           <thead><tr><th scope="col">搭乘站數</th><th scope="col">一般票</th><th scope="col">學生票</th></tr></thead>
           <tbody id="fares"></tbody>
         </table>
-        <p class="hint">上車、下車各刷一次卡，下車時依搭乘站數扣款。餘額不足仍可下車，餘額會變成負數，下次上車前需先儲值。</p>
       </div>
     </section>
   </div>
 </main>
 
-<footer>教學原型：帳戶與金額皆為模擬，非真實票證或金流。<a href="/admin">站務管理</a></footer>
 <script src="/common.js"></script>
 <script src="/rider.js"></script>
 </body>
