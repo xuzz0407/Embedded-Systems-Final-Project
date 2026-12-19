@@ -402,7 +402,6 @@ main > .split .panel { order: 0; }
   .adm-ctrl { margin-right: 0; }
   .adm-ctrl .advance-row { margin-top: 12px; }
 }
-.tx-note { margin: -4px 0 8px; font-size: .85rem; color: var(--muted); }
 
 /* 站務頁「乘客與儲值」：左欄乘客＋交易明細，右欄儲值、註冊新卡、漏刷卡更正 */
 .pax-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 32px; align-items: start; }
