@@ -155,7 +155,7 @@ async function refresh() {
     renderEnroll(s.enroll);
     const adv = $("advance");
     const autoOn = s.auto && s.auto.mode === "auto";
-    if (!adv.dataset.busy) adv.textContent = s.is_terminal ? "結束這一趟（終點清車）"
+    if (!adv.dataset.busy) adv.textContent = s.is_terminal ? "終點清車"
       : (autoOn ? "立刻發車 → " : "前往下一站 ") + s.stops[s.current_stop_index + 1];
     adv.classList.toggle("terminal", s.is_terminal);
 
@@ -212,7 +212,7 @@ function tickAuto() {
   let text = "";
   if (a.phase === "manual") text = "手動模式：按按鈕推進一站";
   else if (a.phase === "paused") text = "自動行駛已暫停";
-  else if (a.phase === "terminal") text = "終點清車";
+  else if (a.phase === "terminal") text = "已到終點：按按鈕或上方按鈕結束這一趟";
   else {
     const sec = Math.max(0, Math.ceil((autoDeadline - Date.now()) / 1000));
     text = sec + " 秒後自動發車";
