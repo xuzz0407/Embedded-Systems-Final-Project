@@ -70,6 +70,7 @@ function showCard(d) {
   const p = d.passenger;
   $("lookup").hidden = true;
   $("mycard").hidden = false;
+  $("history").hidden = false;
   $("my-id").textContent = p.id;
   $("my-kind").textContent = (TYPE_LABEL[p.type] || p.type) + "票";
   $("my-uid").textContent = "卡號 " + p.uid_masked;
@@ -87,6 +88,7 @@ function forget() {
   myCard = null;
   localStorage.removeItem(CARD_KEY);
   $("mycard").hidden = true;
+  $("history").hidden = true;
   $("lookup").hidden = false;
 }
 
