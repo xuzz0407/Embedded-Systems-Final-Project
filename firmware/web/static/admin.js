@@ -155,16 +155,12 @@ async function refresh() {
     renderEnroll(s.enroll);
     const adv = $("advance");
     const autoOn = s.auto && s.auto.mode === "auto";
-    if (!adv.dataset.busy) adv.textContent = s.is_terminal ? "結束這一趟（終點清車）"
+    if (!adv.dataset.busy) adv.textContent = s.is_terminal ? "終點清車"
       : (autoOn ? "立刻發車 → " : "前往下一站 ") + s.stops[s.current_stop_index + 1];
     adv.classList.toggle("terminal", s.is_terminal);
 
-    const d = $("dropped");
-    d.hidden = !(s.transactions_dropped > 0);
-    if (!d.hidden) d.textContent = "交易紀錄已達保存上限，最舊的 " + s.transactions_dropped + " 筆已移除。";
-
     renderPassengers(pax, isNew && txs[0] ? txs[0].passenger_id : null);
-    renderTxList($("tx"), txs, "還沒有交易。刷卡上車後會出現在這裡。", true);
+    renderTxTable($("tx"), txs, "還沒有交易。刷卡上車後會出現在這裡。");
     const ev = describe(txs);
     if (ev) {
       const evEl = $("event");
@@ -260,8 +256,10 @@ function renderEta(s) {
 }
 
 // 統計預測停站：依起訖點統計預測下一站上下車人數
+// 0 或整數不顯示小數點（0.0 → 0、2.0 → 2），其餘保留一位小數
 function fmtPeople(x) {
-  return (Math.round(x * 10) / 10).toFixed(1) + " 人";
+  const r = Math.round(x * 10) / 10;
+  return (r % 1 === 0 ? String(r) : r.toFixed(1)) + " 人";
 }
 
 function renderForecast(s) {
@@ -342,7 +340,6 @@ function renderStats(d) {
   const kpis = [
     ["搭乘人次", trips, "次"],
     ["車資收入", money(d.revenue), "元"],
-    ["平均車資", trips ? Math.round(d.revenue / trips) : "—", trips ? "元" : ""],
     ["最熱門區間", top || "—", top ? "（" + max + " 次）" : ""],
     ["終點自動結算", trips ? Math.round(autoTrips / trips * 100) + "%" : "—", trips ? "（" + autoTrips + " 次）" : ""],
     ["完成趟數", d.runs, "趟"],
@@ -372,7 +369,6 @@ function renderStats(d) {
         const r = c / max;
         td.style.background = "rgba(13, 110, 95, " + (0.12 + 0.78 * r).toFixed(2) + ")";
         if (r > 0.5) td.classList.add("dark");
-        if (auto) td.append(el("small", "自動 " + auto));
       }
       td.title = d.stops[i] + " → " + d.stops[j] + "：" + c + " 次" + (auto ? "（其中自動結算 " + auto + "）" : "");
       tr.append(td);
@@ -390,6 +386,7 @@ function renderStats(d) {
       const line = el("div", null, "sb-line");
       const bar = el("i", null, cls);
       bar.style.width = (v / peak * 100) + "%";
+      bar.hidden = !v;  // 0 不畫長條，只留數字
       line.append(bar, el("span", v));
       bars.append(line);
     });
@@ -403,7 +400,8 @@ function renderStats(d) {
   const runRows = [runHead];
   const runs = [Object.assign({ live: true }, d.cur_run)].concat(d.recent_runs.slice().reverse());
   runs.forEach((r) => {
-    const tr = el("tr", null, r.live ? "live" : "");
+    const idle = !r.live && !r.board && !r.alight && !r.auto;  // 空車趟
+    const tr = el("tr", null, r.live ? "live" : idle ? "idle" : "");
     tr.append(el("td", "第 " + r.run_id + " 趟" + (r.live ? "（進行中）" : "")),
       el("td", r.board, "num"), el("td", r.alight, "num"),
       el("td", r.auto, "num" + (r.auto ? " auto" : "")), el("td", money(r.revenue) + " 元", "num"));
@@ -411,7 +409,6 @@ function renderStats(d) {
   });
   $("runs").replaceChildren(...runRows);
 
-  $("stats-note").textContent = "統計自交易 #" + d.since_seq + " 起累計，只計已刷卡的乘客，屬模擬營運資料。";
 }
 
 // --- 異常與提醒 ------------------------------------------------------------
@@ -727,5 +724,45 @@ $("topup").addEventListener("submit", async (ev) => {
     refresh();
   }
 });
+
+
+// 交易紀錄明細表（站務頁）：序號、動作、乘客、站點、金額、餘額
+function renderTxTable(tbody, list, emptyText) {
+  if (!list.length) {
+    const td = el("td", emptyText, "empty"); td.colSpan = 6;
+    const tr = el("tr"); tr.append(td); tbody.replaceChildren(tr); return;
+  }
+  const autoTrips = new Set(list.filter((t) => t.auto && t.type === "ALIGHT").map((t) => t.trip_id));
+  tbody.replaceChildren(...list.map((t) => {
+    const tr = el("tr");
+    const stop = el("td", t.stop_id ? t.stop_id + " 站" : "");
+    const auto = t.auto || (t.type === "FARE" && t.trip_id && autoTrips.has(t.trip_id));
+    if (auto) {
+      const tag = el("span", t.type === "FARE" ? "終點自動扣款" : "終點自動下車", "tag-auto");
+      tag.title = "未刷卡下車，車輛到終點清車時以終點站計費";
+      stop.append(" ", tag);
+    }
+    const amt = el("td", t.amount ? (t.amount > 0 ? "+" + t.amount : money(t.amount)) : "",
+      "num" + (t.amount > 0 ? " plus" : t.amount < 0 ? " minus" : ""));
+    tr.append(el("td", "#" + t.sequence, "seq"), el("td", TX_LABEL[t.type] || t.type, "type " + t.type),
+      el("td", t.passenger_id || "", "pid"), stop, amt, el("td", money(t.balance_after), "num bal-after"));
+    return tr;
+  }));
+}
+
+// 分頁籤：每個分頁只顯示自己的區塊，網址 #ops / #pax / #stats 可直接開到該頁
+const TABS = { ops: ["s-route", "s-event", "s-alerts"], pax: ["s-split"], stats: ["s-stats"] };
+function showTab(t) {
+  if (!TABS[t]) t = "ops";
+  Object.keys(TABS).forEach((k) => TABS[k].forEach((id) => ($(id).hidden = k !== t)));
+  document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
+}
+document.querySelectorAll(".tab").forEach((b) =>
+  b.addEventListener("click", () => {
+    showTab(b.dataset.tab);
+    history.replaceState(null, "", "#" + b.dataset.tab);
+  })
+);
+showTab(location.hash.slice(1));
 
 if (token) startConsole(); else showLogin("");

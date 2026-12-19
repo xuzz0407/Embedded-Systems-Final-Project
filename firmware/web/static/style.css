@@ -134,22 +134,8 @@ h2 { font-size: 1.05rem; font-weight: 700; margin: 28px 0 12px; }
 /* 乘客 + 儲值並排；交易紀錄在下方 */
 .split { display: grid; gap: 24px; grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); align-items: start; }
 @media (max-width: 760px) { .split { grid-template-columns: 1fr; } .panel { order: -1; } }
-.tx { list-style: none; margin: 0; padding: 0; background: var(--surface); border-radius: 12px; border: 1px solid var(--rule); }
-.tx li {
-  display: grid; grid-template-columns: 3.2em 3.6em 1fr auto; gap: 8px; align-items: baseline;
-  padding: 9px 14px; border-bottom: 1px solid var(--rule);
-}
-.tx li:last-child { border-bottom: 0; }
-.tx .seq { color: var(--muted); font-size: .8rem; }
-.tx .type { font-weight: 700; font-size: .9rem; }
-.tx .type.BOARD, .tx .type.ALIGHT { color: var(--line); }
-.tx .who { font-size: .9rem; }
-.tx .who span { color: var(--muted); }
-.tx .amt { text-align: right; font-weight: 700; }
-.tx .amt small { display: block; font-weight: 400; font-size: .75rem; color: var(--muted); }
 .amt.plus { color: var(--plus); }
 .amt.minus { color: var(--minus); }
-.tx .empty { display: block; color: var(--muted); }
 .tx-scroll { max-height: 520px; overflow-y: auto; }
 body.admin .split .panel { padding-top: 10px; }
 body.admin .split .panel form > label:first-child { margin-top: 0; }
@@ -232,7 +218,7 @@ button.link { background: none; border: 0; padding: 0; margin-top: 10px; color: 
 .load.mid .load-bar i { background: var(--bus); }
 .load.full .load-bar i { background: var(--minus); }
 .load.full .load-text { color: var(--minus); font-weight: 700; }
-.tx .who .tag-auto, .hist .tag-auto {
+.hist .tag-auto {
   display: inline-block; margin-left: 6px; font-size: .72rem; color: #5b4300; background: #fff1c7;
   border-radius: 8px; padding: 0 6px;
 }
@@ -250,7 +236,7 @@ button.link { background: none; border: 0; padding: 0; margin-top: 10px; color: 
 .kpis .v { font-size: 1.35rem; font-weight: 800; line-height: 1.3; }
 .kpis .v small { font-size: .8rem; font-weight: 500; color: var(--muted); margin-left: 3px; }
 .stats-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; }
-@media (max-width: 760px) { .stats-grid { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .stats-grid { grid-template-columns: minmax(0, 1fr); } }
 .stats-grid h3 { margin-top: 14px; }
 .od-wrap { overflow-x: auto; }
 .od { border-collapse: separate; border-spacing: 4px; width: 100%; min-width: 280px; table-layout: fixed; }
@@ -261,7 +247,6 @@ button.link { background: none; border: 0; padding: 0; margin-top: 10px; color: 
   height: 52px; text-align: center; border-radius: 6px; font-weight: 800; font-size: 1.1rem;
   background: var(--paper); transition: background .6s ease;
 }
-.od td small { display: block; font-size: .68rem; font-weight: 500; }
 .od td.na { background: repeating-linear-gradient(135deg, transparent 0 6px, var(--rule) 6px 7px); opacity: .5; }
 .od td.dark { color: #fff; }
 .stop-bars { display: grid; gap: 8px; margin-top: 4px; }
@@ -316,7 +301,6 @@ button.link { background: none; border: 0; padding: 0; margin-top: 10px; color: 
 #en-msg { margin: 12px 0 0; min-height: 1.5em; }
 #en-msg.ok { color: var(--plus); }
 #en-msg.bad { color: var(--minus); }
-.tx .type.ENROLL { color: var(--plus); }
 
 /* ---- 漏刷卡更正（管理頁） ---- */
 .fix { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
@@ -332,7 +316,6 @@ button.link { background: none; border: 0; padding: 0; margin-top: 10px; color: 
 #fix-msg { margin: 8px 0 0; min-height: 1.2em; }
 #fix-msg.ok { color: var(--plus); }
 #fix-msg.bad { color: var(--minus); }
-.tx .type.REFUND { color: var(--plus); }
 
 /* ---- 到站預估（管理頁路線圖） ---- */
 .stop .eta { display: block; font-size: .72rem; color: var(--line); font-weight: 700; margin-top: 2px; }
@@ -382,3 +365,66 @@ main > .split .history h2 { margin-top: 28px; }
 @media (max-width: 640px) { main > .split .sec-fare h2 { margin-top: 28px; } }
 main > .split .panel { order: 0; }
 .mycard .est { font-size: .95rem; color: var(--ink); background: var(--line-soft); border-radius: 6px; padding: 4px 10px; justify-self: start; margin-top: 6px; }
+
+/* 站務頁分頁籤 */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); margin: 20px 0 0; position: sticky; top: 0; background: var(--paper); z-index: 5; overflow-x: auto; }
+.tab { font: inherit; font-weight: 700; color: var(--muted); background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 16px; cursor: pointer; white-space: nowrap; }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--line); }
+
+/* 站務頁：站名大字左邊，操作按鈕與載客在右邊 */
+.adm-head { display: grid; grid-template-columns: 360px minmax(0, 1fr); column-gap: 48px; align-items: end; container-type: inline-size; }
+/* 右邊對齊路線圖上最後一站（E）圓點的右緣：路線圖左右各留 4px、分成 5 欄、圓點半徑約 17px */
+.adm-ctrl { padding-bottom: 2px; margin-right: calc(4px + (100cqw - 8px) / 10 - 17px); }
+.adm-ctrl .advance-row { margin-top: 0; gap: 12px 20px; }
+.adm-ctrl .forecast { margin-top: 12px; }
+.adm-ctrl .load { margin-top: 12px; }
+.adm-ctrl .load-bar { flex: 1 1 auto; }
+.adm-ctrl .advance-msg:empty { display: none; }
+@media (max-width: 900px) {
+  .adm-head { display: block; }
+  .adm-ctrl { margin-right: 0; }
+  .adm-ctrl .advance-row { margin-top: 12px; }
+}
+
+/* 站務頁「乘客與儲值」：左欄乘客＋交易明細，右欄儲值、註冊新卡、漏刷卡更正 */
+.pax-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 32px; align-items: start; }
+.pax-side h2, .pax-side #h-enroll { margin-top: 28px; }
+.pax-side .panel { order: 0; }
+.pax-side .fix { margin-top: 0; }
+.pax-side .fix li { min-width: 0; }
+.pax-side .fix-row select { flex-basis: 100%; min-width: 0; }
+#tp-msg:empty, #en-msg:empty, #fix-msg:empty { min-height: 0; margin: 0; }
+.tx-box { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 0 16px; }
+.adm-tx { margin-top: 0; }
+.adm-tx thead th { position: sticky; top: 0; background: var(--surface); }
+.adm-tx th:nth-child(-n+4) { text-align: left; }
+.adm-tx th:nth-child(1), .adm-tx th:nth-child(2) { width: 70px; }
+.adm-tx th:nth-child(3) { width: 80px; }
+.adm-tx th:nth-child(5), .adm-tx th:nth-child(6) { width: 90px; }
+.adm-tx td.seq { color: var(--muted); font-size: .85rem; }
+.adm-tx td.pid { font-weight: 600; }
+.adm-tx tr:last-child td { border-bottom: 0; }
+.adm-tx td.type.TOPUP, .adm-tx td.type.REFUND, .adm-tx td.type.ENROLL { color: var(--plus); }
+@media (max-width: 900px) { .pax-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .tx-box { padding: 0 10px; }
+  .adm-tx th:nth-child(1), .adm-tx td.seq { display: none; }
+  .adm-tx th:nth-child(2) { width: 46px; } .adm-tx th:nth-child(3) { width: 56px; }
+  .adm-tx th:nth-child(5), .adm-tx th:nth-child(6) { width: 52px; }
+  .adm-tx th, .adm-tx td { padding-left: 4px; padding-right: 4px; }
+}
+
+/* 站務頁「營運統計」：6 張數字卡一排、矩陣與長條圖等高、空車趟淡化 */
+.kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (min-width: 901px) { .kpis .v { white-space: nowrap; } }
+.stats-grid { align-items: stretch; }
+.stats-grid > .panel { display: flex; flex-direction: column; }
+.stats-grid .stop-bars { flex: 1; align-content: space-evenly; }
+.stats-grid .hint { margin-top: 12px; }
+.runs th:not(:first-child), .runs td.num { width: 120px; }
+.runs tr.idle td { color: var(--muted); opacity: .55; }
+@media (max-width: 900px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.runs td.num, .runs th { white-space: nowrap; }
+@media (max-width: 640px) { .runs th:not(:first-child), .runs td.num { width: auto; } .runs { min-width: 0; } .runs th, .runs td { padding-left: 4px; padding-right: 4px; } }
+@media (max-width: 480px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 360px) { .tab { padding: 10px 10px; } }
