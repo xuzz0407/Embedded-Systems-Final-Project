@@ -26,7 +26,7 @@ function renderFacts(s) {
   $("f-next-k").textContent = s.is_terminal ? "這一趟" : "下一站";
   $("f-next").textContent = s.is_terminal ? "已到終點" : s.stops[s.current_stop_index + 1];
   let sub = "等候司機發車";
-  if (s.is_terminal) sub = "即將開始第 " + (s.run_id + 1) + " 趟";
+  if (s.is_terminal) sub = "";
   else if (a.phase === "dwell" && a.remaining_ms !== null) sub = "約 " + secText(a.remaining_ms) + "後發車";
   $("f-next-s").textContent = sub;
 }
