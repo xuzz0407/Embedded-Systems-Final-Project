@@ -349,7 +349,7 @@ class TicketingService:
         idx = route["current_stop_index"]
 
         if idx == trip["boarding_index"]:
-            # 同站重複刷卡：維持 ON_BUS，不扣款（Q7 暫定）。
+            # 同站重複刷卡：維持 ON_BUS，不扣款（Q7 定案 2026-12-19）。
             return _result(False, "ALREADY_BOARDED", balance=p["balance"], **base)
         if trip["run_id"] != route["run_id"]:
             return _result(False, "TRIP_RUN_MISMATCH", balance=p["balance"], **base)
