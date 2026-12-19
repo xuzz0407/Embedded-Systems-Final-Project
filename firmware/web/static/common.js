@@ -110,8 +110,24 @@ function renderRoute(s, sub, riders) {
   }));
 }
 
-// 交易清單（管理頁看全部、乘客頁只看自己的）
-function renderTxList(ol, list, emptyText, showWho) {
+// 一次下車會有 ALIGHT + FARE 兩筆（FARE 較新、緊接在前），合併成一列「下車 −20」。
+// 不相鄰的（例如儲值後才補扣的車資）維持原樣。
+function mergeAlight(list) {
+  const out = [];
+  for (let k = 0; k < list.length; k++) {
+    const t = list[k], nx = list[k + 1];
+    if (t.type === "FARE" && nx && nx.type === "ALIGHT" && nx.trip_id === t.trip_id) {
+      out.push(Object.assign({}, t, { type: "ALIGHT", auto: t.auto || nx.auto, merged: true }));
+      k++;
+    } else {
+      out.push(t);
+    }
+  }
+  return out;
+}
+
+// 交易清單（管理頁看全部、乘客頁只看自己的）；merge=true 時下車與扣款合併成一列（乘客頁）
+function renderTxList(ol, list, emptyText, showWho, merge) {
   if (!list.length) {
     ol.replaceChildren(el("li", emptyText, "empty"));
     return;
@@ -119,17 +135,17 @@ function renderTxList(ol, list, emptyText, showWho) {
   // 終點清車時自動下車、自動扣款的行程：新韌體的 FARE 也帶 auto，
   // 舊資料只有 ALIGHT 帶 auto，就用同一趟（trip_id）的 ALIGHT 回推。
   const autoTrips = new Set(list.filter((t) => t.auto && t.type === "ALIGHT").map((t) => t.trip_id));
-  ol.replaceChildren(...list.map((t) => {
+  ol.replaceChildren(...(merge ? mergeAlight(list) : list).map((t) => {
     const li = el("li");
     const who = el("span", showWho ? t.passenger_id : "", "who");
     if (t.stop_id) who.append(el("span", (showWho ? "　" : "") + t.stop_id + " 站"));
     const auto = t.auto || (t.type === "FARE" && t.trip_id && autoTrips.has(t.trip_id));
     if (auto) {
-      const tag = el("span", t.type === "FARE" ? "終點自動扣款" : "終點自動下車", "tag-auto");
+      const tag = el("span", t.merged ? "終點自動下車" : t.type === "FARE" ? "終點自動扣款" : "終點自動下車", "tag-auto");
       tag.title = "未刷卡下車，車輛到終點清車時以終點站計費";
       who.append(tag);
     }
-    const amt = el("span", t.amount ? (t.amount > 0 ? "+" + t.amount : money(t.amount)) : "—",
+    const amt = el("span", t.amount ? (t.amount > 0 ? "+" + t.amount : money(t.amount)) : (merge ? "" : "—"),
       "amt" + (t.amount > 0 ? " plus" : t.amount < 0 ? " minus" : ""));
     amt.append(el("small", "餘額 " + money(t.balance_after)));
     li.append(el("span", "#" + t.sequence, "seq"), el("span", TX_LABEL[t.type] || t.type, "type " + t.type), who, amt);
