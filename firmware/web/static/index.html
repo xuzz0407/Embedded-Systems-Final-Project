@@ -17,13 +17,15 @@
 
 <main>
   <section class="route" aria-labelledby="h-route">
-    <h1 id="h-route"><span id="now-label">目前停靠</span> <span id="now-stop" class="now-stop">—</span></h1>
+    <div class="route-head">
+      <h1 id="h-route"><span id="now-label">目前停靠</span> <span id="now-stop" class="now-stop">—</span></h1>
+      <ul class="facts">
+        <li class="fact"><span class="k">車上乘客</span><span class="v" id="f-load">—</span><span class="meter" id="f-meter" hidden><i id="f-bar"></i></span><span class="s" id="f-load-s"></span></li>
+        <li class="fact"><span class="k" id="f-next-k">下一站</span><span class="v" id="f-next">—</span><span class="s" id="f-next-s"></span></li>
+      </ul>
+    </div>
     <p id="route-sub" class="route-sub" hidden></p>
     <div class="line-wrap"><ol id="stops" class="line" aria-label="站點"></ol></div>
-    <ul class="facts">
-      <li class="fact"><span class="k">車上乘客</span><span class="v" id="f-load">—</span><span class="meter" id="f-meter" hidden><i id="f-bar"></i></span><span class="s" id="f-load-s"></span></li>
-      <li class="fact"><span class="k" id="f-next-k">下一站</span><span class="v" id="f-next">—</span><span class="s" id="f-next-s"></span></li>
-    </ul>
   </section>
 
   <div class="split">
