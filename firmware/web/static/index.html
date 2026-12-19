@@ -29,7 +29,7 @@
   </section>
 
   <div class="split">
-    <section aria-labelledby="h-card">
+    <section class="sec-card" aria-labelledby="h-card">
       <h2 id="h-card">我的票卡</h2>
       <form id="lookup" class="panel lookup">
         <label for="last4">卡號末 4 碼</label>
@@ -48,12 +48,15 @@
           <span id="my-state" class="state"></span>
           <button type="button" id="forget" class="link">換一張卡</button>
         </div>
-        <h3>最近紀錄</h3>
-        <ol id="my-tx" class="tx"></ol>
       </div>
     </section>
 
-    <section aria-labelledby="h-fare">
+    <section id="history" class="history" aria-labelledby="h-hist" hidden>
+      <h2 id="h-hist">最近紀錄</h2>
+      <ol id="my-tx" class="tx"></ol>
+    </section>
+
+    <section class="sec-fare" aria-labelledby="h-fare">
       <h2 id="h-fare">票價</h2>
       <div class="panel">
         <table class="fares">

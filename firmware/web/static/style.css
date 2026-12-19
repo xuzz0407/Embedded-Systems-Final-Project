@@ -352,12 +352,19 @@ button.link { background: none; border: 0; padding: 0; margin-top: 10px; color: 
 /* 與下方「我的票卡／票價」同一套欄線：站名對齊左欄，兩格對齊右欄 */
 .route-head { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 400px); justify-content: center; column-gap: 24px; align-items: end; }
 .route-head .facts { margin: 0 0 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 64px; }
-main > .split { grid-template-columns: minmax(0, 400px) minmax(0, 400px); justify-content: center; column-gap: 24px; }
+main > .split { grid-template-columns: minmax(0, 400px) minmax(0, 400px); justify-content: center; column-gap: 24px; row-gap: 0;
+  grid-template-areas: "card fare" "hist hist"; }
+.sec-card { grid-area: card; } .sec-fare { grid-area: fare; } .history { grid-area: hist; }
+/* 乘客的最近紀錄橫跨兩欄，一筆一行：餘額跟在金額後面 */
+#my-tx li { grid-template-columns: 3.6em 3.6em 1fr auto; align-items: center; }
+#my-tx .amt small { display: inline; margin-left: 14px; }
 @media (max-width: 640px) {
   .route-head { display: block; }
   .route-head .facts { margin: 12px 0 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-  main > .split { grid-template-columns: 1fr; }
+  main > .split { grid-template-columns: 1fr; grid-template-areas: "card" "hist" "fare"; }
   .fact .v { font-size: 1.25rem; }
   .fact .s { font-size: .75rem; }
 }
 main > .route + .split h2 { margin-top: 4px; }
+main > .split .history h2 { margin-top: 28px; }
+@media (max-width: 640px) { main > .split .sec-fare h2 { margin-top: 28px; } }
