@@ -411,7 +411,6 @@ function renderStats(d) {
   });
   $("runs").replaceChildren(...runRows);
 
-  $("stats-note").textContent = "統計自交易 #" + d.since_seq + " 起累計，只計已刷卡的乘客，屬模擬營運資料。";
 }
 
 // --- 異常與提醒 ------------------------------------------------------------
