@@ -3,6 +3,9 @@
 
 const CARD_KEY = "bus-card";
 let myCard = null;
+let lastStatus = null;  // 最近一次 /api/status，用來算預估車資
+let fareTable = null;   // /api/fares 的 fare_table
+let lastPassenger = null;
 try { myCard = JSON.parse(localStorage.getItem(CARD_KEY)); } catch (e) { /* 舊格式 */ }
 localStorage.removeItem("bus-card-uid"); // 舊版只存編號，已不能用
 
@@ -23,10 +26,10 @@ function renderFacts(s) {
   $("f-load-s").textContent = !cap ? "" : n >= cap ? "已客滿" : "還有 " + (cap - n) + " 個空位";
 
   const a = s.auto || {};
-  $("f-next-k").textContent = s.is_terminal ? "這一趟" : "下一站";
-  $("f-next").textContent = s.is_terminal ? "已到終點" : s.stops[s.current_stop_index + 1];
+  $("f-next-k").textContent = s.is_terminal ? "下一趟" : "下一站";
+  $("f-next").textContent = s.is_terminal ? s.stops[0] : s.stops[s.current_stop_index + 1];
   let sub = "等候司機發車";
-  if (s.is_terminal) sub = "";
+  if (s.is_terminal) sub = "回到起點重新發車";
   else if (a.phase === "dwell" && a.remaining_ms !== null) sub = "約 " + secText(a.remaining_ms) + "後發車";
   $("f-next-s").textContent = sub;
 }
@@ -44,9 +47,11 @@ function renderStopEta(s) {
 async function refreshStatus() {
   try {
     const s = await getJson("/api/status");
+    lastStatus = s;
     renderRoute(s, "", null);
     renderFacts(s);
     renderStopEta(s);
+    renderEstimate();
     setConn(true);
   } catch (e) {
     setConn(false);
@@ -81,7 +86,25 @@ function showCard(d) {
   const st = stateText(p);
   $("my-state").textContent = st.text;
   $("my-state").className = "state " + st.cls;
+  lastPassenger = p;
+  renderEstimate();
   renderHistory(d.transactions);
+}
+
+// 在車上時預估下車車資：規則同 core/fare.py（首段 + 每多一站加價，區段數 = 下車站 − 上車站）。
+// 還在上車站時，用下一站估。只是預估，實際以下車刷卡為準。
+function renderEstimate() {
+  const box = $("my-est");
+  const p = lastPassenger, s = lastStatus;
+  const rule = fareTable && p && fareTable[p.type];
+  if (!rule || !s || p.state !== "ON_BUS") { box.hidden = true; return; }
+  const from = s.stops.indexOf(p.boarding_stop);
+  if (from < 0) { box.hidden = true; return; }
+  let to = s.current_stop_index, label = "現在下車";
+  if (to <= from) { to = from + 1; label = s.stops[to] + " 站下車"; }
+  if (to >= s.stops.length) { box.hidden = true; return; }
+  box.textContent = label + "約扣 " + (rule.first_segment + rule.per_extra_segment * (to - from - 1)) + " 元";
+  box.hidden = false;
 }
 
 // 最近紀錄：下車與扣款合併成一列（common.js mergeAlight），表格欄位：動作、站點、金額、餘額
@@ -111,6 +134,7 @@ function renderHistory(list) {
 
 function forget() {
   myCard = null;
+  lastPassenger = null;
   localStorage.removeItem(CARD_KEY);
   $("mycard").hidden = true;
   $("history").hidden = true;
@@ -132,6 +156,8 @@ $("forget").addEventListener("click", () => { forget(); $("last4").value = ""; $
 async function loadFares() {
   try {
     const f = await getJson("/api/fares");
+    fareTable = f.fare_table;
+    renderEstimate();
     const reg = f.fare_table.regular, stu = f.fare_table.student;
     const rows = [];
     for (let n = 1; n < f.stops.length; n++) {
