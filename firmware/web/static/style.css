@@ -402,3 +402,4 @@ main > .split .panel { order: 0; }
   .adm-ctrl { margin-right: 0; }
   .adm-ctrl .advance-row { margin-top: 12px; }
 }
+.tx-note { margin: -4px 0 8px; font-size: .85rem; color: var(--muted); }
