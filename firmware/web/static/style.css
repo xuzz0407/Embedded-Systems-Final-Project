@@ -403,3 +403,31 @@ main > .split .panel { order: 0; }
   .adm-ctrl .advance-row { margin-top: 12px; }
 }
 .tx-note { margin: -4px 0 8px; font-size: .85rem; color: var(--muted); }
+
+/* 站務頁「乘客與儲值」：左欄乘客＋交易明細，右欄儲值、註冊新卡、漏刷卡更正 */
+.pax-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 32px; align-items: start; }
+.pax-side h2, .pax-side #h-enroll { margin-top: 28px; }
+.pax-side .panel { order: 0; }
+.pax-side .fix { margin-top: 0; }
+.pax-side .fix li { min-width: 0; }
+.pax-side .fix-row select { flex-basis: 100%; min-width: 0; }
+#tp-msg:empty, #en-msg:empty, #fix-msg:empty { min-height: 0; margin: 0; }
+.tx-box { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 0 16px; }
+.adm-tx { margin-top: 0; }
+.adm-tx thead th { position: sticky; top: 0; background: var(--surface); }
+.adm-tx th:nth-child(-n+4) { text-align: left; }
+.adm-tx th:nth-child(1), .adm-tx th:nth-child(2) { width: 70px; }
+.adm-tx th:nth-child(3) { width: 80px; }
+.adm-tx th:nth-child(5), .adm-tx th:nth-child(6) { width: 90px; }
+.adm-tx td.seq { color: var(--muted); font-size: .85rem; }
+.adm-tx td.pid { font-weight: 600; }
+.adm-tx tr:last-child td { border-bottom: 0; }
+.adm-tx td.type.TOPUP, .adm-tx td.type.REFUND, .adm-tx td.type.ENROLL { color: var(--plus); }
+@media (max-width: 900px) { .pax-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .tx-box { padding: 0 10px; }
+  .adm-tx th:nth-child(1), .adm-tx td.seq { display: none; }
+  .adm-tx th:nth-child(2) { width: 46px; } .adm-tx th:nth-child(3) { width: 56px; }
+  .adm-tx th:nth-child(5), .adm-tx th:nth-child(6) { width: 52px; }
+  .adm-tx th, .adm-tx td { padding-left: 4px; padding-right: 4px; }
+}
