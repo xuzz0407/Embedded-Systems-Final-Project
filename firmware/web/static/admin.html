@@ -96,59 +96,67 @@
       </div>
     </section>
 
-    <div id="s-split" class="split">
-      <section id="s-pax" aria-labelledby="h-pax">
-        <h2 id="h-pax">乘客</h2>
-        <ul id="pax" class="cards"></ul>
-      </section>
+    <div id="s-split" class="pax-layout">
+      <div class="pax-main">
+        <section id="s-pax" aria-labelledby="h-pax">
+          <h2 id="h-pax">乘客</h2>
+          <ul id="pax" class="cards"></ul>
+        </section>
+        <section id="s-tx" aria-labelledby="h-tx">
+          <h2 id="h-tx">交易紀錄</h2>
+          <p id="dropped" class="tx-note" hidden></p>
+          <div class="tx-scroll tx-box"><table class="fares hist adm-tx">
+            <thead><tr><th>序號</th><th>動作</th><th>乘客</th><th>站點</th><th>金額</th><th>餘額</th></tr></thead>
+            <tbody id="tx"></tbody>
+          </table></div>
+        </section>
+      </div>
+      <aside class="pax-side">
+        <section id="s-topup" aria-labelledby="h-topup">
+          <h2 id="h-topup">儲值</h2>
+          <div class="panel">
+            <form id="topup">
+              <label for="tp-pid">帳戶</label>
+              <select id="tp-pid" required></select>
+              <label for="tp-amount">金額（元）</label>
+              <input id="tp-amount" type="number" min="1" step="1" inputmode="numeric" required>
+              <div class="quick" role="group" aria-label="快速金額">
+                <button type="button" data-amt="50">50</button>
+                <button type="button" data-amt="100">100</button>
+                <button type="button" data-amt="200">200</button>
+              </div>
+              <button type="submit" id="tp-btn" class="primary">儲值</button>
+            </form>
+            <p id="tp-msg" role="status"></p>
+          </div>
 
-      <section id="s-topup" aria-labelledby="h-topup">
-        <h2 id="h-topup">儲值</h2>
-        <div class="panel">
-          <form id="topup">
-            <label for="tp-pid">帳戶</label>
-            <select id="tp-pid" required></select>
-            <label for="tp-amount">金額（元）</label>
-            <input id="tp-amount" type="number" min="1" step="1" inputmode="numeric" required>
-            <div class="quick" role="group" aria-label="快速金額">
-              <button type="button" data-amt="50">50</button>
-              <button type="button" data-amt="100">100</button>
-              <button type="button" data-amt="200">200</button>
-            </div>
-            <button type="submit" id="tp-btn" class="primary">儲值</button>
-          </form>
-          <p id="tp-msg" role="status"></p>
-        </div>
-
-        <h2 id="h-enroll">註冊新卡</h2>
-        <div class="panel">
-          <form id="enroll">
-            <label for="en-type">票種</label>
-            <select id="en-type">
-              <option value="regular">一般票</option>
-              <option value="student">學生票</option>
-            </select>
-            <label for="en-balance">初始餘額（元）</label>
-            <input id="en-balance" type="number" min="0" step="1" inputmode="numeric" value="100" required>
-            <button type="submit" id="en-btn" class="primary">開始註冊，請在 30 秒內感應新卡</button>
-            <button type="button" id="en-cancel" class="link" hidden>取消註冊</button>
-          </form>
-          <p id="en-msg" role="status"></p>
-        </div>
-      </section>
+        </section>
+        <section id="s-enroll" aria-labelledby="h-enroll">
+          <h2 id="h-enroll">註冊新卡</h2>
+          <div class="panel">
+            <form id="enroll">
+              <label for="en-type">票種</label>
+              <select id="en-type">
+                <option value="regular">一般票</option>
+                <option value="student">學生票</option>
+              </select>
+              <label for="en-balance">初始餘額（元）</label>
+              <input id="en-balance" type="number" min="0" step="1" inputmode="numeric" value="100" required>
+              <button type="submit" id="en-btn" class="primary">開始註冊，請在 30 秒內感應新卡</button>
+              <button type="button" id="en-cancel" class="link" hidden>取消註冊</button>
+            </form>
+            <p id="en-msg" role="status"></p>
+          </div>
+        </section>
+        <section id="s-fix" aria-labelledby="h-fix">
+          <h2 id="h-fix">漏刷卡更正</h2>
+          <ul id="fix" class="fix"></ul>
+          <p id="fix-msg" role="status"></p>
+        </section>
+      </aside>
     </div>
 
-    <section id="s-fix" aria-labelledby="h-fix">
-      <h2 id="h-fix">漏刷卡更正</h2>
-      <ul id="fix" class="fix"></ul>
-      <p id="fix-msg" role="status"></p>
-    </section>
 
-    <section id="s-tx" aria-labelledby="h-tx">
-      <h2 id="h-tx">交易紀錄</h2>
-      <p id="dropped" class="tx-note" hidden></p>
-      <ol id="tx" class="tx tx-scroll"></ol>
-    </section>
   </div>
 </main>
 

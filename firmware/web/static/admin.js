@@ -164,7 +164,7 @@ async function refresh() {
     if (!d.hidden) d.textContent = "已達保存上限，最舊的 " + s.transactions_dropped + " 筆已移除";
 
     renderPassengers(pax, isNew && txs[0] ? txs[0].passenger_id : null);
-    renderTxList($("tx"), txs, "還沒有交易。刷卡上車後會出現在這裡。", true);
+    renderTxTable($("tx"), txs, "還沒有交易。刷卡上車後會出現在這裡。");
     const ev = describe(txs);
     if (ev) {
       const evEl = $("event");
@@ -729,8 +729,33 @@ $("topup").addEventListener("submit", async (ev) => {
   }
 });
 
+
+// 交易紀錄明細表（站務頁）：序號、動作、乘客、站點、金額、餘額
+function renderTxTable(tbody, list, emptyText) {
+  if (!list.length) {
+    const td = el("td", emptyText, "empty"); td.colSpan = 6;
+    const tr = el("tr"); tr.append(td); tbody.replaceChildren(tr); return;
+  }
+  const autoTrips = new Set(list.filter((t) => t.auto && t.type === "ALIGHT").map((t) => t.trip_id));
+  tbody.replaceChildren(...list.map((t) => {
+    const tr = el("tr");
+    const stop = el("td", t.stop_id ? t.stop_id + " 站" : "");
+    const auto = t.auto || (t.type === "FARE" && t.trip_id && autoTrips.has(t.trip_id));
+    if (auto) {
+      const tag = el("span", t.type === "FARE" ? "終點自動扣款" : "終點自動下車", "tag-auto");
+      tag.title = "未刷卡下車，車輛到終點清車時以終點站計費";
+      stop.append(" ", tag);
+    }
+    const amt = el("td", t.amount ? (t.amount > 0 ? "+" + t.amount : money(t.amount)) : "",
+      "num" + (t.amount > 0 ? " plus" : t.amount < 0 ? " minus" : ""));
+    tr.append(el("td", "#" + t.sequence, "seq"), el("td", TX_LABEL[t.type] || t.type, "type " + t.type),
+      el("td", t.passenger_id || "", "pid"), stop, amt, el("td", money(t.balance_after), "num bal-after"));
+    return tr;
+  }));
+}
+
 // 分頁籤：每個分頁只顯示自己的區塊，網址 #ops / #pax / #stats 可直接開到該頁
-const TABS = { ops: ["s-route", "s-event", "s-alerts"], pax: ["s-split", "s-tx", "s-fix"], stats: ["s-stats"] };
+const TABS = { ops: ["s-route", "s-event", "s-alerts"], pax: ["s-split"], stats: ["s-stats"] };
 function showTab(t) {
   if (!TABS[t]) t = "ops";
   Object.keys(TABS).forEach((k) => TABS[k].forEach((id) => ($(id).hidden = k !== t)));
