@@ -110,7 +110,23 @@ function renderRoute(s, sub, riders) {
   }));
 }
 
-// 交易清單（管理頁看全部、乘客頁只看自己的）
+// 一次下車會有 ALIGHT + FARE 兩筆（FARE 較新、緊接在前），合併成一列「下車 −20」。
+// 不相鄰的（例如儲值後才補扣的車資）維持原樣。
+function mergeAlight(list) {
+  const out = [];
+  for (let k = 0; k < list.length; k++) {
+    const t = list[k], nx = list[k + 1];
+    if (t.type === "FARE" && nx && nx.type === "ALIGHT" && nx.trip_id === t.trip_id) {
+      out.push(Object.assign({}, t, { type: "ALIGHT", auto: t.auto || nx.auto, merged: true }));
+      k++;
+    } else {
+      out.push(t);
+    }
+  }
+  return out;
+}
+
+// 交易清單（管理頁看全部）
 function renderTxList(ol, list, emptyText, showWho) {
   if (!list.length) {
     ol.replaceChildren(el("li", emptyText, "empty"));
