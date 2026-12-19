@@ -728,4 +728,19 @@ $("topup").addEventListener("submit", async (ev) => {
   }
 });
 
+// 分頁籤：每個分頁只顯示自己的區塊，網址 #ops / #pax / #stats 可直接開到該頁
+const TABS = { ops: ["s-route", "s-event", "s-alerts"], pax: ["s-split", "s-tx", "s-fix"], stats: ["s-stats"] };
+function showTab(t) {
+  if (!TABS[t]) t = "ops";
+  Object.keys(TABS).forEach((k) => TABS[k].forEach((id) => ($(id).hidden = k !== t)));
+  document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
+}
+document.querySelectorAll(".tab").forEach((b) =>
+  b.addEventListener("click", () => {
+    showTab(b.dataset.tab);
+    history.replaceState(null, "", "#" + b.dataset.tab);
+  })
+);
+showTab(location.hash.slice(1));
+
 if (token) startConsole(); else showLogin("");

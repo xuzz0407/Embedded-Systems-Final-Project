@@ -29,7 +29,12 @@
   </section>
 
   <div id="console" hidden>
-    <section class="route" aria-labelledby="h-route">
+    <nav class="tabs" role="tablist" aria-label="站務功能">
+      <button type="button" class="tab" role="tab" data-tab="ops" aria-selected="true">即時營運</button>
+      <button type="button" class="tab" role="tab" data-tab="pax" aria-selected="false">乘客與儲值</button>
+      <button type="button" class="tab" role="tab" data-tab="stats" aria-selected="false">營運統計</button>
+    </nav>
+    <section id="s-route" class="route" aria-labelledby="h-route">
       <h1 id="h-route"><span id="now-label">目前停靠</span> <span id="now-stop" class="now-stop">—</span></h1>
       <p id="route-sub" class="route-sub">　</p>
       <div class="advance-row">
@@ -49,11 +54,11 @@
       <p id="dropped" class="warn" hidden></p>
     </section>
 
-    <section class="event" aria-live="polite">
+    <section id="s-event" class="event" aria-live="polite">
       <p id="event" class="event-text">等待第一筆刷卡</p>
     </section>
 
-    <section aria-labelledby="h-alerts">
+    <section id="s-alerts" aria-labelledby="h-alerts">
       <div class="stats-head">
         <h2 id="h-alerts">異常與提醒</h2>
         <button type="button" id="alerts-clear" class="ghost-btn">清除提醒</button>
@@ -63,14 +68,8 @@
       <p class="hint">依規則自動判斷，只存在裝置記憶體，重開機後清空。</p>
     </section>
 
-    <section aria-labelledby="h-fix">
-      <h2 id="h-fix">漏刷卡更正</h2>
-      <p class="hint">乘客忘了刷卡下車、被終點自動結算時，可以在這裡改成實際下車站，系統會退回多扣的車資（每一趟只能更正一次）。</p>
-      <ul id="fix" class="fix"></ul>
-      <p id="fix-msg" role="status"></p>
-    </section>
 
-    <section aria-labelledby="h-stats">
+    <section id="s-stats" aria-labelledby="h-stats">
       <div class="stats-head">
         <h2 id="h-stats">營運統計</h2>
         <button type="button" id="stats-reset" class="ghost-btn">統計歸零</button>
@@ -95,14 +94,14 @@
       <p id="stats-note" class="hint"></p>
     </section>
 
-    <div class="split">
-      <section aria-labelledby="h-pax">
+    <div id="s-split" class="split">
+      <section id="s-pax" aria-labelledby="h-pax">
         <h2 id="h-pax">乘客</h2>
         <ul id="pax" class="cards"></ul>
         <p class="hint">點一張卡，儲值欄就會選好這個帳戶。</p>
       </section>
 
-      <section aria-labelledby="h-topup">
+      <section id="s-topup" aria-labelledby="h-topup">
         <h2 id="h-topup">儲值</h2>
         <div class="panel">
           <form id="topup">
@@ -138,7 +137,14 @@
       </section>
     </div>
 
-    <section aria-labelledby="h-tx">
+    <section id="s-fix" aria-labelledby="h-fix">
+      <h2 id="h-fix">漏刷卡更正</h2>
+      <p class="hint">乘客忘了刷卡下車、被終點自動結算時，可以在這裡改成實際下車站，系統會退回多扣的車資（每一趟只能更正一次）。</p>
+      <ul id="fix" class="fix"></ul>
+      <p id="fix-msg" role="status"></p>
+    </section>
+
+    <section id="s-tx" aria-labelledby="h-tx">
       <h2 id="h-tx">交易紀錄</h2>
       <ol id="tx" class="tx tx-scroll"></ol>
     </section>
