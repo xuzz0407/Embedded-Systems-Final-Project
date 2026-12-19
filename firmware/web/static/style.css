@@ -336,3 +336,22 @@ button.link { background: none; border: 0; padding: 0; margin-top: 10px; color: 
 
 /* ---- 到站預估（管理頁路線圖） ---- */
 .stop .eta { display: block; font-size: .72rem; color: var(--line); font-weight: 700; margin-top: 2px; }
+
+/* ---- 乘客頁：路線圖下方的「車上乘客」「下一站」兩格 ---- */
+.facts { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.fact { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 12px 16px; display: grid; gap: 2px; align-content: start; }
+.fact .k { font-size: .8rem; color: var(--muted); }
+.fact .v { font-size: 1.6rem; font-weight: 800; line-height: 1.2; }
+.fact .v small { font-size: .9rem; font-weight: 500; color: var(--muted); }
+.fact .s { font-size: .85rem; color: var(--muted); }
+.meter { display: block; height: 6px; border-radius: 3px; background: var(--line-soft); overflow: hidden; margin: 4px 0 2px; }
+.meter i { display: block; height: 100%; background: var(--line); transition: width .6s; }
+.meter.busy i { background: var(--bus); }
+.meter.full i { background: var(--minus); }
+#lookup-msg:empty { margin: 0; min-height: 0; }
+@media (max-width: 640px) {
+  .facts { gap: 8px; }
+  .fact { padding: 10px 12px; }
+  .fact .v { font-size: 1.25rem; }
+  .fact .s { font-size: .75rem; }
+}

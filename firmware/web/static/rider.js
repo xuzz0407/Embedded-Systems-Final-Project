@@ -6,12 +6,47 @@ let myCard = null;
 try { myCard = JSON.parse(localStorage.getItem(CARD_KEY)); } catch (e) { /* 舊格式 */ }
 localStorage.removeItem("bus-card-uid"); // 舊版只存編號，已不能用
 
+function secText(ms) {
+  const s = Math.max(1, Math.ceil(ms / 1000));
+  return s < 60 ? s + " 秒" : Math.floor(s / 60) + " 分 " + (s % 60) + " 秒";
+}
+
+// 路線圖下方的兩格：車上乘客（含擁擠度）、下一站（自動行駛時顯示發車倒數）
+function renderFacts(s) {
+  const n = s.on_board_count, cap = s.capacity;
+  $("f-load").replaceChildren(String(n), el("small", cap ? " / " + cap + " 人" : " 人"));
+  $("f-meter").hidden = !cap;
+  if (cap) {
+    $("f-bar").style.width = Math.min(100, n / cap * 100) + "%";
+    $("f-meter").className = "meter" + (n >= cap ? " full" : n / cap >= 0.67 ? " busy" : "");
+  }
+  $("f-load-s").textContent = !cap ? "" : n >= cap ? "已客滿" : "還有 " + (cap - n) + " 個空位";
+
+  const a = s.auto || {};
+  $("f-next-k").textContent = s.is_terminal ? "這一趟" : "下一站";
+  $("f-next").textContent = s.is_terminal ? "已到終點" : s.stops[s.current_stop_index + 1];
+  let sub = "等候司機發車";
+  if (s.is_terminal) sub = "即將開始第 " + (s.run_id + 1) + " 趟";
+  else if (a.phase === "dwell" && a.remaining_ms !== null) sub = "約 " + secText(a.remaining_ms) + "後發車";
+  $("f-next-s").textContent = sub;
+}
+
+// 自動行駛時，路線圖上還沒到的站標預估時間
+function renderStopEta(s) {
+  const eta = s.auto && s.auto.eta_ms;
+  if (!eta) return;
+  document.querySelectorAll("#stops .stop").forEach((li, i) => {
+    if (eta[i] === null || eta[i] === undefined) return;
+    li.querySelector(".name").after(el("span", "約 " + secText(eta[i]).replace(/ /g, ""), "eta"));
+  });
+}
+
 async function refreshStatus() {
   try {
     const s = await getJson("/api/status");
-    let sub = "車上 " + s.on_board_count + " 人";
-    sub += s.is_terminal ? "。這一趟已到終點" : "。下一站 " + s.stops[s.current_stop_index + 1];
-    renderRoute(s, sub, null);
+    renderRoute(s, "", null);
+    renderFacts(s);
+    renderStopEta(s);
     setConn(true);
   } catch (e) {
     setConn(false);
@@ -45,7 +80,7 @@ function showCard(d) {
   const st = stateText(p);
   $("my-state").textContent = st.text;
   $("my-state").className = "state " + st.cls;
-  renderTxList($("my-tx"), d.transactions, "還沒有搭乘紀錄。", false);
+  renderTxList($("my-tx"), d.transactions, "還沒有搭乘紀錄。", false, true);
 }
 
 function forget() {
