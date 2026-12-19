@@ -54,8 +54,8 @@ h2 { font-size: 1.05rem; font-weight: 700; margin: 28px 0 12px; }
 .route-sub { margin: 8px 0 0; color: var(--muted); }
 .line-wrap { overflow-x: auto; padding: 8px 4px 4px; }
 /* 路線圖：--n 站數、--i 目前站（由 common.js 設定） */
-.line-box { position: relative; min-width: 320px; margin-top: 18px; --n: 5; --i: 0; --drive: 1.6s; --ease: cubic-bezier(.5, 0, .3, 1); }
-.line { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(64px, 1fr); position: relative; }
+.line-box { position: relative; min-width: 260px; margin-top: 18px; --n: 5; --i: 0; --drive: 1.6s; --ease: cubic-bezier(.5, 0, .3, 1); }
+.line { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(52px, 1fr); position: relative; }
 .track {   /* 色帶：從第一站中心到最後一站中心 */
   position: absolute; top: 46px; height: 10px; border-radius: 5px; background: var(--line-soft);
   left: calc(50% / var(--n)); right: calc(50% / var(--n));
