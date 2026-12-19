@@ -116,12 +116,19 @@ function renderTxList(ol, list, emptyText, showWho) {
     ol.replaceChildren(el("li", emptyText, "empty"));
     return;
   }
+  // 終點清車時自動下車、自動扣款的行程：新韌體的 FARE 也帶 auto，
+  // 舊資料只有 ALIGHT 帶 auto，就用同一趟（trip_id）的 ALIGHT 回推。
+  const autoTrips = new Set(list.filter((t) => t.auto && t.type === "ALIGHT").map((t) => t.trip_id));
   ol.replaceChildren(...list.map((t) => {
     const li = el("li");
     const who = el("span", showWho ? t.passenger_id : "", "who");
     if (t.stop_id) who.append(el("span", (showWho ? "　" : "") + t.stop_id + " 站"));
-    // 終點按按鈕自動下車的紀錄（只在管理頁標示，乘客頁維持原樣）
-    if (showWho && t.auto) who.append(el("span", "終點自動", "tag-auto"));
+    const auto = t.auto || (t.type === "FARE" && t.trip_id && autoTrips.has(t.trip_id));
+    if (auto) {
+      const tag = el("span", t.type === "FARE" ? "終點自動扣款" : "終點自動下車", "tag-auto");
+      tag.title = "未刷卡下車，車輛到終點清車時以終點站計費";
+      who.append(tag);
+    }
     const amt = el("span", t.amount ? (t.amount > 0 ? "+" + t.amount : money(t.amount)) : "—",
       "amt" + (t.amount > 0 ? " plus" : t.amount < 0 ? " minus" : ""));
     amt.append(el("small", "餘額 " + money(t.balance_after)));
