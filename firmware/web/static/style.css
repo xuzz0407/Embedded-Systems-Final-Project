@@ -232,7 +232,7 @@ button.link { background: none; border: 0; padding: 0; margin-top: 10px; color: 
 .load.mid .load-bar i { background: var(--bus); }
 .load.full .load-bar i { background: var(--minus); }
 .load.full .load-text { color: var(--minus); font-weight: 700; }
-.tx .who .tag-auto {
+.tx .who .tag-auto, .hist .tag-auto {
   display: inline-block; margin-left: 6px; font-size: .72rem; color: #5b4300; background: #fff1c7;
   border-radius: 8px; padding: 0 6px;
 }
@@ -355,22 +355,21 @@ button.link { background: none; border: 0; padding: 0; margin-top: 10px; color: 
 main > .split { grid-template-columns: minmax(0, 400px) minmax(0, 400px); justify-content: center; column-gap: 24px; row-gap: 0;
   grid-template-areas: "card fare" "hist hist"; }
 .sec-card { grid-area: card; } .sec-fare { grid-area: fare; } .history { grid-area: hist; }
-/* 乘客的最近紀錄橫跨兩欄，一筆一行：餘額跟在金額後面 */
-#my-tx li { grid-template-columns: 3.6em 3.6em 1fr auto; align-items: center; }
-#my-tx .amt small { display: inline; margin-left: 14px; }
 /* 上排兩張卡片等高，底邊對齊 */
 main > .split { align-items: stretch; }
 .sec-card, .sec-fare { display: flex; flex-direction: column; }
 .sec-fare > .panel, #mycard, #mycard > .mycard { flex: 1; }
 #mycard { display: flex; }
 #mycard > .mycard { align-content: start; }
-/* 桌機：最近紀錄分成左右兩列，各自對齊上面的票卡欄與票價欄 */
-@media (min-width: 641px) {
-  #my-tx { column-count: 2; column-gap: 24px; background: none; border: 0; border-radius: 0; }
-  #my-tx li { break-inside: avoid; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; margin-bottom: 8px; }
-  #my-tx li:last-child { border-bottom: 1px solid var(--rule); }
-  #my-tx .empty { column-span: all; }
-}
+/* 乘客的最近紀錄：沿用票價表樣式 */
+.hist { table-layout: fixed; }
+.hist th:nth-child(2) { text-align: left; }
+.hist td.type { font-weight: 700; }
+.hist td.type.BOARD, .hist td.type.ALIGHT { color: var(--line); }
+.hist td.plus { color: var(--plus); }
+.hist td.minus { color: var(--minus); }
+.hist td.bal-after { font-weight: 500; color: var(--muted); }
+.hist td.empty { color: var(--muted); }
 @media (max-width: 640px) {
   .route-head { display: block; }
   .route-head .facts { margin: 12px 0 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -381,3 +380,4 @@ main > .split { align-items: stretch; }
 main > .route + .split h2 { margin-top: 4px; }
 main > .split .history h2 { margin-top: 28px; }
 @media (max-width: 640px) { main > .split .sec-fare h2 { margin-top: 28px; } }
+main > .split .panel { order: 0; }

@@ -81,7 +81,32 @@ function showCard(d) {
   const st = stateText(p);
   $("my-state").textContent = st.text;
   $("my-state").className = "state " + st.cls;
-  renderTxList($("my-tx"), d.transactions, "還沒有搭乘紀錄。", false, true);
+  renderHistory(d.transactions);
+}
+
+// 最近紀錄：下車與扣款合併成一列（common.js mergeAlight），表格欄位：動作、站點、金額、餘額
+function renderHistory(list) {
+  const rows = mergeAlight(list).map((t) => {
+    const tr = el("tr");
+    const type = el("td", TX_LABEL[t.type] || t.type, "type " + t.type);
+    const stop = el("td", t.stop_id ? t.stop_id + " 站" : "");
+    if (t.auto) {
+      const tag = el("span", "終點自動下車", "tag-auto");
+      tag.title = "未刷卡下車，車輛到終點清車時以終點站計費";
+      stop.append(" ", tag);
+    }
+    const amt = el("td", t.amount ? (t.amount > 0 ? "+" + t.amount : money(t.amount)) : "",
+      "num" + (t.amount > 0 ? " plus" : t.amount < 0 ? " minus" : ""));
+    tr.append(type, stop, amt, el("td", money(t.balance_after), "num bal-after"));
+    return tr;
+  });
+  if (!rows.length) {
+    const td = el("td", "還沒有搭乘紀錄。", "empty");
+    td.colSpan = 4;
+    rows.push(el("tr"));
+    rows[0].append(td);
+  }
+  $("my-tx").replaceChildren(...rows);
 }
 
 function forget() {
