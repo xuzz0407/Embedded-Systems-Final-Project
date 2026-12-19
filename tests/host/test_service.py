@@ -255,7 +255,7 @@ def test_t17_terminal_auto_alights_remaining_passengers():
     assert ps[1]["state"] == "IDLE" and ps[1]["balance"] == 100 - 20   # B→E 3 站
     txs = svc.state["transactions"]
     auto = [t for t in txs if t.get("auto")]
-    assert [t["type"] for t in auto] == ["ALIGHT", "ALIGHT"]
+    assert [t["type"] for t in auto] == ["ALIGHT", "FARE", "ALIGHT", "FARE"]
     assert all(t["stop_id"] == "E" for t in auto)
     fares = [t for t in txs if t["type"] == "FARE"]
     assert [t["amount"] for t in fares] == [-30, -20]
@@ -359,3 +359,21 @@ def test_stored_topup_result_not_shared_with_caller():
     r = svc.topup("P001", 5, "s1")
     r["balance"] = -1
     assert svc.topup("P001", 5, "s1")["balance"] == 105
+
+
+def test_terminal_auto_fare_tx_is_marked_auto():
+    # 終點自動結算的 FARE 也帶 auto，網頁才能標「終點自動扣款」；一般下車不帶。
+    svc = make_service()
+    svc.tap(UID1)
+    svc.tap(UID2)
+    svc.advance_stop()
+    svc.tap(UID2)  # P002 正常刷卡下車
+    while not svc.status()["is_terminal"]:
+        svc.advance_stop()
+    svc.advance_stop()  # 終點清車
+    txs = svc.transactions(50)
+    fares = [t for t in txs if t["type"] == "FARE"]
+    auto = [t for t in fares if t.get("auto")]
+    assert len(auto) == 1 and auto[0]["passenger_id"] == "P001"
+    normal = [t for t in fares if not t.get("auto")]
+    assert len(normal) == 1 and normal[0]["passenger_id"] == "P002"

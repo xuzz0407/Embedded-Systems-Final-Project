@@ -75,7 +75,8 @@ class App:
                       freq=config.OLED_I2C_FREQ)
             oled = SH1106(i2c, config.OLED_I2C_ADDR, config.OLED_WIDTH, config.OLED_HEIGHT,
                           config.OLED_COLUMN_OFFSET)
-            self.display = Display(oled, config.RESULT_SCREEN_MS)
+            self.display = Display(oled, config.RESULT_SCREEN_MS,
+                                   getattr(config, "LOW_BALANCE_WARN", 0))
         except Exception as e:
             log("OLED init failed:", e)
 
