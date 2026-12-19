@@ -212,7 +212,7 @@ function tickAuto() {
   let text = "";
   if (a.phase === "manual") text = "手動模式：按按鈕推進一站";
   else if (a.phase === "paused") text = "自動行駛已暫停";
-  else if (a.phase === "terminal") text = "已到終點：按按鈕或上方按鈕結束這一趟";
+  else if (a.phase === "terminal") text = "終點清車";
   else {
     const sec = Math.max(0, Math.ceil((autoDeadline - Date.now()) / 1000));
     text = sec + " 秒後自動發車";
