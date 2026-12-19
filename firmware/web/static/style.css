@@ -382,3 +382,8 @@ main > .split .history h2 { margin-top: 28px; }
 @media (max-width: 640px) { main > .split .sec-fare h2 { margin-top: 28px; } }
 main > .split .panel { order: 0; }
 .mycard .est { font-size: .95rem; color: var(--ink); background: var(--line-soft); border-radius: 6px; padding: 4px 10px; justify-self: start; margin-top: 6px; }
+
+/* 站務頁分頁籤 */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); margin: 20px 0 0; position: sticky; top: 0; background: var(--paper); z-index: 5; overflow-x: auto; }
+.tab { font: inherit; font-weight: 700; color: var(--muted); background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 16px; cursor: pointer; white-space: nowrap; }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--line); }
