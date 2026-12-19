@@ -389,10 +389,16 @@ main > .split .panel { order: 0; }
 .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--line); }
 
 /* 站務頁：站名大字左邊，操作按鈕與載客在右邊 */
-.adm-head { display: grid; grid-template-columns: 360px minmax(0, 1fr); column-gap: 40px; align-items: end; }
-.adm-ctrl { padding-bottom: 2px; }
-.adm-ctrl .advance-row { margin-top: 0; }
+.adm-head { display: grid; grid-template-columns: 360px minmax(0, 1fr); column-gap: 48px; align-items: end; container-type: inline-size; }
+/* 右邊對齊路線圖上最後一站（E）圓點的右緣：路線圖左右各留 4px、分成 5 欄、圓點半徑約 17px */
+.adm-ctrl { padding-bottom: 2px; margin-right: calc(4px + (100cqw - 8px) / 10 - 17px); }
+.adm-ctrl .advance-row { margin-top: 0; gap: 12px 20px; }
+.adm-ctrl .forecast { margin-top: 12px; }
+.adm-ctrl .load { margin-top: 12px; }
+.adm-ctrl .load-bar { flex: 1 1 auto; }
+.adm-ctrl .advance-msg:empty { display: none; }
 @media (max-width: 900px) {
   .adm-head { display: block; }
+  .adm-ctrl { margin-right: 0; }
   .adm-ctrl .advance-row { margin-top: 12px; }
 }
