@@ -53,7 +53,12 @@
 
     <section id="history" class="history" aria-labelledby="h-hist" hidden>
       <h2 id="h-hist">最近紀錄</h2>
-      <ol id="my-tx" class="tx"></ol>
+      <div class="panel">
+        <table class="fares hist">
+          <thead><tr><th scope="col">動作</th><th scope="col">站點</th><th scope="col">金額</th><th scope="col">餘額</th></tr></thead>
+          <tbody id="my-tx"></tbody>
+        </table>
+      </div>
     </section>
 
     <section class="sec-fare" aria-labelledby="h-fare">
