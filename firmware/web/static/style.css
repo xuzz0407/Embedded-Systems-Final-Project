@@ -430,3 +430,16 @@ main > .split .panel { order: 0; }
   .adm-tx th:nth-child(5), .adm-tx th:nth-child(6) { width: 52px; }
   .adm-tx th, .adm-tx td { padding-left: 4px; padding-right: 4px; }
 }
+
+/* 站務頁「營運統計」：6 張數字卡一排、矩陣與長條圖等高、空車趟淡化 */
+.kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.kpis .v { white-space: nowrap; }
+.stats-grid { align-items: stretch; }
+.stats-grid > .panel { display: flex; flex-direction: column; }
+.stats-grid .stop-bars { flex: 1; align-content: space-evenly; }
+.stats-grid .hint { margin-top: 12px; }
+.runs th:not(:first-child), .runs td.num { width: 120px; }
+.runs tr.idle td { color: var(--muted); opacity: .55; }
+@media (max-width: 900px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .runs th:not(:first-child), .runs td.num { width: auto; } .runs td:first-child { white-space: nowrap; } }
+@media (max-width: 480px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

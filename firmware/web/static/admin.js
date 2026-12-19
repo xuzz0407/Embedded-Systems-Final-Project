@@ -340,7 +340,6 @@ function renderStats(d) {
   const kpis = [
     ["搭乘人次", trips, "次"],
     ["車資收入", money(d.revenue), "元"],
-    ["平均車資", trips ? Math.round(d.revenue / trips) : "—", trips ? "元" : ""],
     ["最熱門區間", top || "—", top ? "（" + max + " 次）" : ""],
     ["終點自動結算", trips ? Math.round(autoTrips / trips * 100) + "%" : "—", trips ? "（" + autoTrips + " 次）" : ""],
     ["完成趟數", d.runs, "趟"],
@@ -370,7 +369,6 @@ function renderStats(d) {
         const r = c / max;
         td.style.background = "rgba(13, 110, 95, " + (0.12 + 0.78 * r).toFixed(2) + ")";
         if (r > 0.5) td.classList.add("dark");
-        if (auto) td.append(el("small", "自動 " + auto));
       }
       td.title = d.stops[i] + " → " + d.stops[j] + "：" + c + " 次" + (auto ? "（其中自動結算 " + auto + "）" : "");
       tr.append(td);
@@ -388,6 +386,7 @@ function renderStats(d) {
       const line = el("div", null, "sb-line");
       const bar = el("i", null, cls);
       bar.style.width = (v / peak * 100) + "%";
+      bar.hidden = !v;  // 0 不畫長條，只留數字
       line.append(bar, el("span", v));
       bars.append(line);
     });
@@ -401,7 +400,8 @@ function renderStats(d) {
   const runRows = [runHead];
   const runs = [Object.assign({ live: true }, d.cur_run)].concat(d.recent_runs.slice().reverse());
   runs.forEach((r) => {
-    const tr = el("tr", null, r.live ? "live" : "");
+    const idle = !r.live && !r.board && !r.alight && !r.auto;  // 空車趟
+    const tr = el("tr", null, r.live ? "live" : idle ? "idle" : "");
     tr.append(el("td", "第 " + r.run_id + " 趟" + (r.live ? "（進行中）" : "")),
       el("td", r.board, "num"), el("td", r.alight, "num"),
       el("td", r.auto, "num" + (r.auto ? " auto" : "")), el("td", money(r.revenue) + " 元", "num"));
