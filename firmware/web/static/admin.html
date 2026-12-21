@@ -1,72 +1,72 @@
 <!doctype html>
-<html lang="zh-Hant-TW">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#24343a">
-<title>站務管理</title>
+<title>Bus Admin</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="admin">
 <header class="bar">
-  <div class="line-id"><span id="route" class="route-badge">—</span><span id="run-label">站務管理</span></div>
+  <div class="line-id"><span id="route" class="route-badge">—</span><span id="run-label">Admin</span></div>
   <div class="bar-right">
-    <span id="conn" class="conn" role="status">連線中</span>
-    <a href="/" class="bar-btn">乘客頁</a>
-    <button type="button" id="logout" class="bar-btn" hidden>登出</button>
+    <span id="conn" class="conn" role="status">Connecting</span>
+    <a href="/" class="bar-btn">Rider page</a>
+    <button type="button" id="logout" class="bar-btn" hidden>Log out</button>
   </div>
 </header>
 
 <main>
   <section id="login" class="login" aria-labelledby="h-login" hidden>
-    <h1 id="h-login">站務管理登入</h1>
+    <h1 id="h-login">Admin login</h1>
     <form id="login-form" class="panel">
-      <label for="token">管理密碼</label>
+      <label for="token">Admin password</label>
       <input id="token" type="password" autocomplete="current-password" required>
-      <button type="submit" class="primary">登入</button>
+      <button type="submit" class="primary">Log in</button>
       <p id="login-msg" class="bad-text" role="status"></p>
     </form>
   </section>
 
   <div id="console" hidden>
-    <nav class="tabs" role="tablist" aria-label="站務功能">
-      <button type="button" class="tab" role="tab" data-tab="ops" aria-selected="true">即時營運</button>
-      <button type="button" class="tab" role="tab" data-tab="pax" aria-selected="false">乘客與儲值</button>
-      <button type="button" class="tab" role="tab" data-tab="stats" aria-selected="false">營運統計</button>
+    <nav class="tabs" role="tablist" aria-label="Admin sections">
+      <button type="button" class="tab" role="tab" data-tab="ops" aria-selected="true">Live operations</button>
+      <button type="button" class="tab" role="tab" data-tab="pax" aria-selected="false">Passengers &amp; top-up</button>
+      <button type="button" class="tab" role="tab" data-tab="stats" aria-selected="false">Statistics</button>
     </nav>
     <section id="s-route" class="route" aria-labelledby="h-route">
       <div class="adm-head">
         <div class="adm-stop">
-          <h1 id="h-route"><span id="now-label">目前停靠</span> <span id="now-stop" class="now-stop">—</span></h1>
+          <h1 id="h-route"><span id="now-label">Now at</span> <span id="now-stop" class="now-stop">—</span></h1>
           <p id="route-sub" class="route-sub">　</p>
         </div>
         <div class="adm-ctrl">
           <div class="advance-row">
-            <button type="button" id="advance" class="primary advance-btn">前往下一站</button>
-            <button type="button" id="auto-toggle" class="ghost-btn" hidden>自動行駛：開</button>
-            <button type="button" id="auto-pause" class="ghost-btn" hidden>暫停</button>
+            <button type="button" id="advance" class="primary advance-btn">Next stop</button>
+            <button type="button" id="auto-toggle" class="ghost-btn" hidden>Autopilot: on</button>
+            <button type="button" id="auto-pause" class="ghost-btn" hidden>Pause</button>
             <span id="auto-info" class="auto-info" hidden></span>
             <span id="advance-msg" class="advance-msg" role="status"></span>
           </div>
           <p id="forecast" class="forecast" hidden></p>
           <div id="load" class="load" hidden>
-            <span class="load-label">載客</span>
-            <div class="load-bar" role="img" id="load-bar" aria-label="載客量"><i id="load-fill"></i></div>
+            <span class="load-label">Load</span>
+            <div class="load-bar" role="img" id="load-bar" aria-label="Load"><i id="load-fill"></i></div>
             <span id="load-text" class="load-text"></span>
           </div>
         </div>
       </div>
-      <div class="line-wrap"><ol id="stops" class="line" aria-label="站點"></ol></div>
+      <div class="line-wrap"><ol id="stops" class="line" aria-label="Stops"></ol></div>
     </section>
 
     <section id="s-event" class="event" aria-live="polite">
-      <p id="event" class="event-text">等待第一筆刷卡</p>
+      <p id="event" class="event-text">Waiting for the first tap</p>
     </section>
 
     <section id="s-alerts" aria-labelledby="h-alerts">
       <div class="stats-head">
-        <h2 id="h-alerts">異常與提醒</h2>
-        <button type="button" id="alerts-clear" class="ghost-btn">清除提醒</button>
+        <h2 id="h-alerts">Alerts</h2>
+        <button type="button" id="alerts-clear" class="ghost-btn">Clear alerts</button>
       </div>
       <ul id="alert-counts" class="chips"></ul>
       <ol id="alerts" class="alerts" aria-live="polite"></ol>
@@ -75,23 +75,23 @@
 
     <section id="s-stats" aria-labelledby="h-stats">
       <div class="stats-head">
-        <h2 id="h-stats">營運統計</h2>
-        <button type="button" id="stats-reset" class="ghost-btn">統計歸零</button>
+        <h2 id="h-stats">Statistics</h2>
+        <button type="button" id="stats-reset" class="ghost-btn">Reset statistics</button>
       </div>
       <ul id="kpis" class="kpis"></ul>
       <div class="stats-grid">
         <div class="panel">
-          <h3>起訖點矩陣（上車站 → 下車站）</h3>
+          <h3>Origin–destination matrix (board → alight)</h3>
           <div class="od-wrap"><table id="od" class="od"></table></div>
         </div>
         <div class="panel">
-          <h3>各站上下車人次</h3>
+          <h3>Boardings and alightings per stop</h3>
           <div id="stop-bars" class="stop-bars"></div>
-          <p class="hint"><span class="key board"></span>上車　<span class="key alight"></span>下車</p>
+          <p class="hint"><span class="key board"></span>Board&nbsp;&nbsp;&nbsp;<span class="key alight"></span>Alight</p>
         </div>
       </div>
       <div class="panel runs-panel">
-        <h3>最近班次</h3>
+        <h3>Recent runs</h3>
         <div class="od-wrap"><table id="runs" class="runs"></table></div>
       </div>
     </section>
@@ -99,56 +99,56 @@
     <div id="s-split" class="pax-layout">
       <div class="pax-main">
         <section id="s-pax" aria-labelledby="h-pax">
-          <h2 id="h-pax">乘客</h2>
+          <h2 id="h-pax">Passengers</h2>
           <ul id="pax" class="cards"></ul>
         </section>
         <section id="s-tx" aria-labelledby="h-tx">
-          <h2 id="h-tx">交易紀錄</h2>
+          <h2 id="h-tx">Transactions</h2>
           <div class="tx-scroll tx-box"><table class="fares hist adm-tx">
-            <thead><tr><th>序號</th><th>動作</th><th>乘客</th><th>站點</th><th>金額</th><th>餘額</th></tr></thead>
+            <thead><tr><th>#</th><th>Action</th><th>Passenger</th><th>Stop</th><th>Amount</th><th>Balance</th></tr></thead>
             <tbody id="tx"></tbody>
           </table></div>
         </section>
       </div>
       <aside class="pax-side">
         <section id="s-topup" aria-labelledby="h-topup">
-          <h2 id="h-topup">儲值</h2>
+          <h2 id="h-topup">Top-up</h2>
           <div class="panel">
             <form id="topup">
-              <label for="tp-pid">帳戶</label>
+              <label for="tp-pid">Account</label>
               <select id="tp-pid" required></select>
-              <label for="tp-amount">金額（元）</label>
+              <label for="tp-amount">Amount (NT$)</label>
               <input id="tp-amount" type="number" min="1" step="1" inputmode="numeric" required>
-              <div class="quick" role="group" aria-label="快速金額">
+              <div class="quick" role="group" aria-label="Quick amounts">
                 <button type="button" data-amt="50">50</button>
                 <button type="button" data-amt="100">100</button>
                 <button type="button" data-amt="200">200</button>
               </div>
-              <button type="submit" id="tp-btn" class="primary">儲值</button>
+              <button type="submit" id="tp-btn" class="primary">Top up</button>
             </form>
             <p id="tp-msg" role="status"></p>
           </div>
 
         </section>
         <section id="s-enroll" aria-labelledby="h-enroll">
-          <h2 id="h-enroll">註冊新卡</h2>
+          <h2 id="h-enroll">Register a new card</h2>
           <div class="panel">
             <form id="enroll">
-              <label for="en-type">票種</label>
+              <label for="en-type">Ticket type</label>
               <select id="en-type">
-                <option value="regular">一般票</option>
-                <option value="student">學生票</option>
+                <option value="regular">Regular</option>
+                <option value="student">Student</option>
               </select>
-              <label for="en-balance">初始餘額（元）</label>
+              <label for="en-balance">Starting balance (NT$)</label>
               <input id="en-balance" type="number" min="0" step="1" inputmode="numeric" value="100" required>
-              <button type="submit" id="en-btn" class="primary">開始註冊，請在 30 秒內感應新卡</button>
-              <button type="button" id="en-cancel" class="link" hidden>取消註冊</button>
+              <button type="submit" id="en-btn" class="primary">Start (tap within 30 s)</button>
+              <button type="button" id="en-cancel" class="link" hidden>Cancel</button>
             </form>
             <p id="en-msg" role="status"></p>
           </div>
         </section>
         <section id="s-fix" aria-labelledby="h-fix">
-          <h2 id="h-fix">漏刷卡更正</h2>
+          <h2 id="h-fix">Missed tap-out fix</h2>
           <ul id="fix" class="fix"></ul>
           <p id="fix-msg" role="status"></p>
         </section>
