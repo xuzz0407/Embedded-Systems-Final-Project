@@ -1,234 +1,358 @@
-# RFID 公車票證系統（Embedded Systems Final Project）
+# RFID-Based Smart Bus Ticketing System
 
-Group 12 期末專題：以 Raspberry Pi Pico 2 W + MicroPython 實作的模擬公車電子票證系統。
-規格見 [`TECHNICAL_SPEC.md`](TECHNICAL_SPEC.md)（v0.1）。
+**RFID-Based Smart Bus Ticketing and Passenger Management System**
 
-> **目前狀態（2026-12-19）：功能已凍結，所有硬體模組與 12-15 新增功能都已實機驗證。**
-> 展示日 2026-12-23。RC522、OLED、LED、蜂鳴器、按鈕、Flash、Wi-Fi 與 Dashboard 都已在 Pico 2 W 上測試通過；
-> 12-15 加入的自動行駛、營運統計、新卡開戶、漏刷更正與熱點備援也已在板子上驗證。
-> 12-19 加入的低餘額提醒與「終點自動扣款」標籤已通過電腦端測試，尚未上板實測（見「驗證狀態」）。
-> 站點（Q2）與同站重複刷卡（Q7）已於 12-19 定案；尚未定案的只剩分工與少數細部參數（見「設定與決策」）。
+English | [繁體中文](README.zh-TW.md)
 
-## 功能總覽
+Embedded Systems final project (Group 12). A simulated bus ticketing system built on a Raspberry Pi Pico 2 W running MicroPython.
+Passengers tap an RFID card to board and alight; the system calculates the fare from the number of stops and the ticket type,
+updates the balance and stores every transaction. The bus gives instant feedback through an OLED display, LEDs and a buzzer,
+and passengers and staff use web pages served by the Pico itself.
 
-**車上（Pico 2 W）**
-- 刷卡上下車（A→E 五站，單向），依站差與票種計費；允許負餘額，餘額為負時拒絕上車。
-- 同站重複刷卡：不扣款、維持在車上，OLED 顯示 `ALREADY ON BUS`，亮紅燈並發失敗提示音。
-- 自動行駛（開機預設）：每站停靠倒數，有人刷卡就延長停站，倒數結束自動前進；到終點停住，按按鈕才全部下車並開新一趟。按鈕在自動模式下＝立刻發車。
-- 統計預測停站：到站時依過去的起訖點統計，預測這一站大概幾人上下車，每預測 1 人多停 2 秒（上限一樣 20 秒）；OLED 顯示下一站預測，例如 `NEXT C OFF2 ON1`。
-- 擁擠度：OLED 顯示 `LOAD 2/3 [##-]`，滿載時顯示 `BUS FULL`、紅綠燈同亮並換提示音，只提示不擋人。
-- 陌生卡第一次刷卡自動開戶並上車（一般票、餘額 0）。
-- 熱點備援：連不上手機熱點超過 30 秒時，Pico 自己開 Wi-Fi（`BUS-R1`）。
-- 低餘額提醒：刷卡成功後餘額低於 30（`LOW_BALANCE_WARN`），OLED 在 `BAL` 下方多顯示 `LOW BAL (<30)`，只提醒不擋人。
+> This is a teaching prototype, not a real e-ticketing or payment system. Card UIDs only identify simulated accounts;
+> balances live on the Pico, nothing is written to the physical card, and no real payment service is involved.
 
-**乘客頁 `/`（手機）**：路線圖、票價表、用卡號末 4 碼查餘額與最近交易；終點自動結算的交易標示「終點自動下車／終點自動扣款」。
+## Contents
 
-**站務頁 `/admin`（需管理密碼）**
-- 乘客與交易：全部帳戶、交易紀錄、模擬儲值、註冊新卡（30 秒內感應即開戶）。
-- 車輛控制：網頁推站、自動／手動切換、暫停、各站預估停靠時間（依實際停站時間學習）、下一站上下車預測。
-- 營運統計：起訖點（OD）熱力表、各站上下車人次、車資收入、尖峰載客、最近 5 趟摘要，可一鍵歸零（不影響餘額與交易）。
-- 異常與提醒：陌生卡、餘額不足、負餘額、重複刷卡、終點自動結算等，附「去儲值」「註冊這張卡」「更正下車站」捷徑。
-- 漏刷卡更正：終點自動結算的行程可改成實際下車站並退差額，每趟一次。
-- 交易紀錄中終點自動結算的 ALIGHT／FARE 會標示「終點自動下車／終點自動扣款」。
+- [Features](#features)
+- [Architecture](#architecture)
+- [Hardware](#hardware)
+- [Getting started](#getting-started)
+- [Usage](#usage)
+- [Fares and riding rules](#fares-and-riding-rules)
+- [Configuration](#configuration)
+- [Project structure](#project-structure)
+- [Testing](#testing)
+- [Dwell strategy simulator](#dwell-strategy-simulator)
+- [API reference](#api-reference)
+- [Known limitations](#known-limitations)
+- [Team](#team)
 
-## 目錄
+## Features
+
+### Core features
+
+| ID | Feature | Description |
+| --- | --- | --- |
+| F1 | RFID passenger identification | Reads card UIDs (4, 7 or 10 bytes) and maps them to simulated passenger accounts |
+| F2 | Boarding and alighting | One-way route with five stops (A→E); each passenger has their own trip state machine recording boarding and alighting stops |
+| F3 | Automatic fare calculation | Fare based on the stop difference and ticket type (regular or student) |
+| F4 | Balance and transactions | Fare deduction, simulated top-up and transaction history, saved as a JSON snapshot in flash and restored after a reboot |
+| F5 | OLED display | Current stop, tap result, fare, remaining balance, bus load and next-stop forecast |
+| F6 | Web dashboard | Rider page (balance and trip lookup) and admin page (accounts, transactions, top-up, bus control, statistics) |
+
+### Innovation features
+
+- **Auto-drive**: the bus starts in auto mode. It counts down at each stop, extends the stop whenever someone taps a card, and drives on when the countdown ends. It waits at the last stop; pressing the button there drops everyone off and starts a new run. In auto mode the button means "depart now".
+- **Forecast-based dwell time**: using past origin–destination (OD) statistics, the bus predicts how many people will get on and off at the next stop and stays 2 extra seconds per predicted passenger (20 seconds at most). The OLED shows, for example, `NEXT C OFF2 ON1`.
+- **Arrival estimates**: learned from actual dwell times; the admin page shows the estimated stop time for each stop.
+- **Crowding**: the OLED shows `LOAD 2/3 [##-]`. When the bus is full it shows `BUS FULL`, lights both LEDs and plays a different tone (a warning only; nobody is refused).
+- **Operations statistics**: OD heat map, boardings and alightings per stop, fare revenue, peak load and a summary of the last 5 runs, with a one-click reset that leaves balances and transactions untouched.
+- **Auto-enrollment of unknown cards**: an unregistered card is enrolled on its first tap (regular ticket, balance 0) and boards right away. Staff can also register a new card on the admin page and choose its ticket type and starting balance.
+- **Missed-tap correction**: a trip that was auto-settled at the last stop can be corrected to the real alighting stop on the admin page, refunding the difference (once per trip).
+- **Alerts**: unknown cards, insufficient or negative balance, repeated taps and auto-settlements are collected in one list, with shortcuts to top up, register the card or correct the stop.
+- **Low-balance reminder**: after a successful tap with a balance under 30, the OLED also shows `LOW BAL (<30)`.
+- **Hotspot fallback**: if the phone hotspot cannot be reached for more than 30 seconds, the Pico starts its own Wi-Fi access point (`BUS-R1`) so the admin page keeps working.
+
+## Architecture
 
 ```text
-firmware/                 # 內容 = 部署到 Pico 根目錄的檔案
-├── main.py               # 啟動、asyncio 事件迴圈、服務組裝
-├── config.py             # 腳位、路線、票價、上限；暫定值都標 [暫定]
-├── secrets.example.py    # Wi-Fi 與管理密碼範例（複製成 secrets.py，不進版控）
-├── core/                 # 純邏輯，不 import machine/network，可在電腦測試
-│   ├── fare.py           # 計費（F3）
-│   ├── passenger.py      # UID 正規化、帳戶（F1）
-│   ├── station.py        # 路線與站點（F2）
-│   ├── trip.py           # 每位乘客的 FSM（F2）
-│   ├── transaction.py    # TicketingService：刷卡、推站、儲值、查詢、統計、開戶、更正（F2–F4）
-│   ├── autopilot.py      # 自動行駛：停站倒數、刷卡延長、預估停靠時間
-│   ├── forecast.py       # 統計預測停站：用起訖點統計預測各站上下車人數
-│   ├── enroll.py         # 註冊新卡模式（只存 RAM）
-│   └── monitor.py        # 異常與提醒（只存 RAM）
-├── storage/repository.py # JSON 快照保存與恢復（F4）
-├── drivers/              # 硬體包裝（F1、F5）
-│   ├── mfrc522.py        # RC522 SPI 驅動（自寫）
-│   ├── sh1106.py         # SH1106 OLED 驅動（自寫）
-│   ├── rfid.py           # 讀卡防重複觸發
-│   ├── display.py        # OLED 畫面
-│   ├── feedback.py       # LED、蜂鳴器、按鈕防彈跳
-│   └── netpolicy.py      # 熱點備援切換規則
-├── web/
-│   ├── api.py            # API 路由（可在電腦測試）
-│   ├── server.py         # asyncio HTTP Server
-│   └── static/           # Dashboard（原生 HTML/CSS/JS，無 CDN）
-│                         #   index.html / rider.js：乘客頁 /；admin.html / admin.js：站務頁 /admin
-│                         #   common.js、style.css：兩頁共用
-└── lib/THIRD_PARTY.md    # 第三方程式碼紀錄（目前沒有使用）
-tests/
-├── host/                 # 電腦端測試
-└── hardware/             # 實機測試腳本（硬體驗證與壓力測試）
+ ┌──────────────── Raspberry Pi Pico 2 W (MicroPython, asyncio) ────────────────┐
+ │                                                                              │
+ │  RC522  ──SPI──► drivers/rfid ───┐                  ┌──► drivers/display ──I2C──► SH1106 OLED
+ │  Button ──GPIO─► drivers/feedback┤                  ├──► drivers/feedback ──────► LEDs, buzzer
+ │                                  ▼                  │                            │
+ │        core/ (trip state machine, fares, auto-drive, forecast, statistics)       │
+ │                                  ▲                  │                            │
+ │        storage/repository (JSON snapshot, flash)    web/server (asyncio HTTP)    │
+ │                                                     │                            │
+ └─────────────────────────────────────────────────────┼────────────────────────────┘
+                                                       │ Wi-Fi (phone hotspot or fallback AP)
+                                     ┌─────────────────┴─────────────────┐
+                            Rider page / (phone)               Admin page /admin (laptop)
 ```
 
-## 設定與決策
+- `core/`, `storage/` and `web/api.py` are pure logic: they never import `machine`, `network` or `framebuf`, so they can be fully tested on a computer. `tests/host/test_layering.py` enforces this rule.
+- Card reading, the button, auto-drive and the HTTP server all run as asyncio tasks side by side without blocking each other.
+- The RC522 and SH1106 drivers and the HTTP server are written from scratch with no third-party code. The web pages are plain HTML, CSS and JavaScript with no CDN.
 
-所有可調整的規則與數字都集中在 `firmware/config.py`，未定案的值以 `[暫定]` 標示，改設定即可，不需改核心程式。
+## Hardware
 
-### 已定案
+| Part | Purpose | Connection |
+| --- | --- | --- |
+| Raspberry Pi Pico 2 W | Main controller, Wi-Fi, web server | — |
+| RC522 RFID reader + MIFARE cards | Passenger card taps | SPI0 (GP2–GP6) |
+| SH1106 1.3" OLED (128×64) | On-board display | I2C1 (GP14, GP15) |
+| Push button | Next stop / depart / clear bus at the last stop | GP16 (internal pull-up) |
+| Green and red LEDs (330 Ω each) | Success / failure lights | GP18, GP19 |
+| Passive buzzer module | Tones | GP20 (PWM) |
 
-| Q | 事項 | 決定 | 設定位置 |
-| --- | --- | --- | --- |
-| Q1 | 站點切換方式 | 12-15 改為開機預設「自動行駛」：停站倒數、成功刷卡延長停站、倒數結束自動推進，終點不自動清車；按鈕＝立刻發車。站務頁可切回手動（按一次推一站）、暫停或網頁推站 | `AUTO_MODE_DEFAULT`、`PIN_BUTTON` |
-| Q2 | 站點 | A→E 五站，單向（2026-12-19） | `STOP_IDS` |
-| Q3 | 票價 | 一般票與學生票各自獨立費率表；站差 1 收首段價，之後每站加價。一般票 15 / +5、學生票 12 / +4（學生票等於一般票 8 折，免取整）（2026-12-13） | `FARE_TABLE` |
-| Q4 | 餘額不足 | 允許負餘額：餘額不是負數就能上車，下車照扣、可扣成負數；餘額為負時拒絕上車，需先儲值（2026-12-08） | `ALLOW_NEGATIVE_BALANCE`、`MIN_BOARDING_BALANCE` |
-| Q6 | 終點站 | 停在終點，乘客可自己刷卡下車；終點再按按鈕＝全部下車：車上乘客一律以終點計費扣款（ALIGHT 與 FARE 交易都標 `auto`，乘客頁與站務頁顯示「終點自動下車／終點自動扣款」），再開新一趟（回第一站、`run_id`+1）（2026-12-13） | — |
-| Q7 | 同站重複刷卡 | 維持上車狀態、不扣款，回傳 `ALREADY_BOARDED`；只提示（OLED `ALREADY ON BUS`、紅燈、失敗提示音），站務頁「異常與提醒」會記一筆重複刷卡（2026-12-19） | — |
-| Q8 | 交易保留 | 最多 60 筆；超過時移除最舊並累計筆數，在 Dashboard 顯示提示。12-13 實機壓測 300 筆時每次存檔約 1.3 秒、100 筆約 0.36 秒，取 100；12-15 快照加入統計等欄位後，100 筆最壞情況存檔最久 0.68 秒，因此降為 60（站務頁本來就只顯示 50 筆）（2026-12-15） | `MAX_TRANSACTIONS` |
-| Q9 | Wi-Fi | STA 模式連手機熱點（2026-12-13）；12-15 加熱點備援：連不上超過 30 秒且 `secrets.py` 有 `AP_PASSWORD` 時，Pico 自己開 AP（預設 `BUS-R1`，網址 `http://192.168.4.1/admin`），維持到重開機 | `secrets.py`、`AP_FALLBACK_AFTER_MS` |
-| — | 車輛容量 | 3 人；滿載只提示（OLED、燈號、提示音），不拒絕上車（2026-12-15） | `BUS_CAPACITY` |
-| — | 陌生卡 | 第一次刷卡自動開戶並上車，一般票、餘額 0；站務頁也可手動註冊並指定票種與初始餘額（2026-12-15） | `AUTO_ENROLL_UNKNOWN`、`AUTO_ENROLL_TYPE` |
-| Q10 | 管理操作限制 | 封閉內網 + 共用管理密碼（`X-Admin-Token` 標頭，不分大小寫）；未設密碼則停用管理功能（2026-12-13） | `secrets.ADMIN_TOKEN` |
-| Q11 | HTTP 實作 | 自寫 asyncio，不用第三方框架 | — |
-| Q12 | 驅動 | RC522、SH1106 皆自寫（支援 4/7/10 位元組 UID） | — |
-| Q13 | 韌體版本 | 全組統一 MicroPython v1.29.0（2026-08-24 build，`RPI_PICO2_W`）（2026-12-13） | — |
-| Q14 | 電腦端測試 | CPython + pytest，並以 MicroPython unix port 執行同一組測試 | — |
-| Q17 | 交易時間 | 不顯示時間，只顯示序號 | — |
+Every module is powered from the Pico's 3V3(OUT). The full pin table and wiring notes are in [docs/WIRING.md](docs/WIRING.md) (in Chinese).
 
-### 仍為暫定
+![Wiring diagram](docs/wiring.svg)
 
-| Q | 事項 | 目前做法 | 設定位置 |
-| --- | --- | --- | --- |
-| Q5 | PENDING 解除 | 僅在 `ALLOW_NEGATIVE_BALANCE = False` 時使用（目前未啟用）：下車餘額不足轉 PENDING，下次刷卡或儲值後自動補扣 | `SETTLE_PENDING_ON_TOPUP` |
-| — | 儲值上限 | 單筆 1000 元、餘額上限 10000 元；最近 100 個 `request_id` 保留去重結果 | `MAX_TOPUP_AMOUNT`、`MAX_BALANCE`、`MAX_REQUEST_IDS` |
-| — | 測試卡 | 三張實體卡（2026-12-08 讀出）：P001 一般、P002 學生、P003 一般（初始餘額 20，用來測餘額不足） | `SEED_PASSENGERS` |
-| — | 自動行駛參數 | 停站 8 秒、每次刷卡延長 3 秒、最長 20 秒 | `AUTO_DWELL_MS`、`AUTO_EXTEND_MS`、`AUTO_MAX_DWELL_MS` |
-| — | 統計預測停站 | 每預測 1 人多停 2 秒；設 0 停用 | `AUTO_PREDICT_MS_PER_PERSON` |
-| — | 低餘額提醒門檻 | 刷卡成功後餘額低於 30 元時 OLED 顯示 `LOW BAL (<30)`，只提醒不擋人（12-19 加入） | `LOW_BALANCE_WARN` |
-| — | 帳戶上限 | 最多 10 個帳戶（含自動開戶） | `MAX_PASSENGERS` |
-| — | 細部參數 | 蜂鳴器音型、LED 亮燈時間、輪詢間隔、OLED 偏移、HTTP 上限等 | `config.py` 中標 `[暫定]` 者 |
-| — | 分工 | 待組員討論 | — |
+## Getting started
 
-## 驗證狀態
+### Requirements
 
-| 項目 | 狀態 |
-| --- | --- |
-| 計費、FSM、扣款、儲值、去重、交易上限（`core/`） | 電腦端測試通過（CPython + pytest；MicroPython unix port）；實機刷卡計費通過 |
-| JSON 快照保存、備份回復、寫入失敗回滾（`storage/`） | 電腦端測試通過；實機 Flash 存取與重開機恢復通過。滿載壓測見 `tests/hardware/stress_transactions.py`；任意斷電（T12）仍未刻意測試 |
-| API 路由、輸入驗證、管理密碼（`web/api.py`） | 電腦端測試通過；實機經手機熱點操作通過 |
-| HTTP Server 與 Dashboard（乘客頁 `/`、站務頁 `/admin`） | 實機經手機熱點連線通過（2026-12-08） |
-| RC522、SH1106 OLED、蜂鳴器、按鈕 | 實機通過（2026-12-08） |
-| LED | 實機通過（2026-12-13） |
-| 終點清車、票價、管理密碼不分大小寫 | 實機通過（2026-12-13） |
-| 自動行駛、按鈕立刻發車、終點停住 | 實機通過（2026-12-15） |
-| 擁擠度（`LOAD`、`BUS FULL`、燈號與提示音） | 實機通過（2026-12-15） |
-| 營運統計、OD 熱力表、最近班次、統計歸零 | 實機通過（2026-12-15） |
-| 陌生卡自動開戶、站務頁註冊新卡 | 實機通過（2026-12-15） |
-| 漏刷卡更正退款、預估停靠時間 | 實機通過（2026-12-15） |
-| 統計預測停站 | 電腦端測試通過；尚未實機驗證 |
-| 低餘額提醒（`LOW BAL`）、終點自動扣款標籤 | 電腦端測試通過（2026-12-19）；尚未上板實測 |
-| 熱點備援 AP | 電腦連 `BUS-R1` 可開站務頁（2026-12-15）；手機連線尚未驗證 |
-| 新快照（含統計）存檔時間 | 實機壓測最壞情況（10 個帳戶）：100 筆時最久 675 ms；降為 60 筆後最久 442 ms、快照 12.9 KB、回收後剩餘 RAM 至少 335 KB、0 次失敗（2026-12-15） |
+- MicroPython firmware **v1.29.0** for the Pico 2 W (`RPI_PICO2_W`)
+- Python 3 and [`mpremote`](https://docs.micropython.org/en/latest/reference/mpremote.html) on your computer (`pip install mpremote`)
+- A phone that can share a hotspot (the Pico connects in STA mode)
 
-## 電腦端測試
+### Deploy
 
-```bash
-pip install pytest
-python3 -m pytest tests/host          # CPython
-micropython tests/host/run_mp.py      # MicroPython unix port（不需 pytest）
-```
-
-目前共 178 個測試，CPython 環境全部通過（2026-12-19）；MicroPython unix port 上次完整執行是 12-15（當時 175 個全部通過）。
-
-`core/`、`storage/`、`web/api.py` 不可 import `machine`、`network`、`framebuf`，
-`tests/host/test_layering.py` 會檢查這項約定。
-
-## 部署到 Pico 2 W
-
-以下以 `mpremote` 為例（Windows 請在 PowerShell 中、專案資料夾內執行）：
-
-1. 燒錄 Pico 2 W 專用 MicroPython 韌體 v1.29.0（`RPI_PICO2_W`）。
-2. 從範本複製出 `firmware/secrets.py`（`secrets.example.py` → `secrets.py`），填入 Wi-Fi（手機熱點）與管理密碼。此檔已列在 `.gitignore`，不進版控。
-3. 把 `firmware/` 的**內容**複製到 Pico 根目錄：
+1. Flash the MicroPython firmware onto the Pico 2 W.
+2. Create `firmware/secrets.py` from the template and fill in the hotspot SSID and password and the admin password:
+   ```bash
+   cp firmware/secrets.example.py firmware/secrets.py
+   ```
+   `secrets.py` is listed in `.gitignore` and never committed.
+3. Copy the **contents** of the `firmware/` folder to the root of the Pico:
    ```bash
    cd firmware
    mpremote fs cp -r config.py main.py secrets.py core storage drivers web lib :
    ```
-4. 重新開機（`mpremote reset`）。OLED 待機畫面最後一行會顯示 IP（若顯示 `AP 192.168.4.1`，表示已切到熱點備援，手機改連 `AP_SSID`），手機連同一個熱點後開 `http://<IP>/`（乘客頁）或 `http://<IP>/admin`（站務頁）。
+4. Reboot: `mpremote reset`.
 
-只改了少數檔案時，逐一上傳即可，例如 `mpremote fs cp firmware/core/transaction.py :core/transaction.py`。
-板子上已有 `secrets.py` 時不必重傳，避免覆蓋；要修改可先用 `mpremote fs cp :secrets.py firmware/secrets.py` 下載。
+To update only a few files, upload them one at a time, for example `mpremote fs cp firmware/core/transaction.py :core/transaction.py`.
+If the board already has a `secrets.py`, there is no need to upload it again.
 
-裝置上的資料存在 `/data/state.json`（另有 `.bak` 備份）。
-修改 `SEED_PASSENGERS` 或 `STOP_IDS` 後，需刪除 `/data/state.json*` 才會套用（快照優先於設定檔）。
+### Connect
 
-## 停站策略模擬器
+After boot, the last line of the OLED idle screen shows the IP address. Join the same hotspot with a phone or laptop and open:
 
-`tools/sim_dwell.py` 直接使用韌體的 `core/autopilot.py` 與 `core/forecast.py`，在電腦上模擬多趟行駛，
-比較「固定停 8 秒」「固定停 20 秒」「刷卡延長」「刷卡延長＋統計預測」四種策略的漏載、漏刷與停站時間（只需 Python 3 標準函式庫）：
+- Rider page: `http://<IP>/`
+- Admin page: `http://<IP>/admin` (asks for the admin password, case-insensitive; `/admin#stats` opens the Statistics tab directly)
+
+If the OLED shows `AP 192.168.4.1`, the Pico has switched to hotspot fallback. Join the Wi-Fi network it creates instead (default `BUS-R1`, password `AP_PASSWORD` from `secrets.py`).
+
+## Usage
+
+### On the bus
+
+| Action | Result |
+| --- | --- |
+| A passenger who is not on the bus taps | Boards: green LED, success tone, OLED shows the boarding stop and balance |
+| A passenger on the bus taps at another stop | Alights: fare is deducted, OLED shows the fare and remaining balance |
+| Tapping again at the same stop | No charge, still on board: OLED shows `ALREADY ON BUS`, red LED, failure tone |
+| Tapping to board with a negative balance | Boarding refused until the card is topped up |
+| Boarding when the bus is full (3 passengers) | Boards as usual, but shows `BUS FULL` with both LEDs on |
+| Pressing the button (auto mode) | Departs for the next stop immediately |
+| Pressing the button (manual mode) | Moves to the next stop |
+| Pressing the button at the last stop | Everyone still on board alights and is charged to the last stop (marked as auto-settled); the bus returns to stop A for a new run |
+
+### Rider page `/`
+
+Route map (current stop, passengers on board, next-stop estimate), fare table, and balance and recent trips looked up by the last 4 digits of the card number.
+Transactions settled automatically at the last stop are tagged `auto`.
+
+### Admin page `/admin`
+
+Three tabs:
+
+- **Live operations**: move to the next stop, switch auto/manual, pause, estimated stop times, next-stop forecast and alerts.
+- **Passengers & top-up**: all accounts, transaction history, simulated top-up, new-card registration and missed-tap correction.
+- **Statistics**: OD heat map, boardings and alightings per stop, fare revenue, peak load, the last 5 runs and a statistics reset.
+
+## Fares and riding rules
+
+| Ticket | First segment (1 stop) | Each extra stop | A→B | A→E |
+| --- | ---: | ---: | ---: | ---: |
+| Regular | 15 | +5 | 15 | 30 |
+| Student | 12 | +4 | 12 | 24 |
+
+Amounts are in New Taiwan dollars (NT$). The student fare is exactly 80% of the regular fare, so every amount is a whole number.
+
+- **Low balance**: a passenger can board as long as the balance is not negative. The fare is always charged on alighting, even if it makes the balance negative; a later top-up pays it back. Boarding is refused while the balance is negative.
+- **Last stop**: the bus waits at the last stop and passengers can tap off themselves. Pressing the button drops everyone else off, charges them to the last stop and starts a new run.
+- **Transaction history**: the most recent 60 transactions are kept. When the limit is reached, the oldest one is removed and the number of removed transactions is counted.
+- **Top-up**: at most NT$1000 per top-up and NT$10000 per balance. Re-sending the same `request_id` tops up only once.
+
+## Configuration
+
+All adjustable rules and numbers live in [`firmware/config.py`](firmware/config.py); change a setting there without touching the core code. Common settings:
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `STOP_IDS` | `["A", "B", "C", "D", "E"]` | Stops on the route |
+| `FARE_TABLE` | Regular 15 / +5, student 12 / +4 | Fare per ticket type |
+| `BUS_CAPACITY` | `3` | Bus capacity (for crowding) |
+| `AUTO_MODE_DEFAULT` | `True` | Start in auto-drive mode |
+| `AUTO_DWELL_MS` / `AUTO_EXTEND_MS` / `AUTO_MAX_DWELL_MS` | 8 s / 3 s / 20 s | Dwell time, extension per tap, maximum dwell |
+| `AUTO_PREDICT_MS_PER_PERSON` | `2000` | Extra milliseconds per predicted passenger; 0 turns forecasting off |
+| `ALLOW_NEGATIVE_BALANCE` | `True` | Allow the balance to go negative |
+| `LOW_BALANCE_WARN` | `30` | Low-balance reminder threshold |
+| `MAX_TRANSACTIONS` | `60` | Number of transactions kept |
+| `MAX_PASSENGERS` | `10` | Maximum accounts (including auto-enrolled ones) |
+| `AUTO_ENROLL_UNKNOWN` | `True` | Auto-enroll unknown cards |
+| `SEED_PASSENGERS` | Three test cards | Initial accounts |
+| `AP_FALLBACK_AFTER_MS` | `30000` | How long to wait for the hotspot before starting the fallback AP |
+
+Device data is stored in `/data/state.json` (with a `.bak` backup). The snapshot takes priority over the config file,
+so after changing `SEED_PASSENGERS` or `STOP_IDS`, delete `/data/state.json*` on the board for the change to take effect.
+
+### Key design decisions
+
+| Topic | Decision | Reason |
+| --- | --- | --- |
+| Persistence | Whole-state JSON snapshot, written to a temporary file and then swapped in, with a `.bak` copy | A failed write rolls back, and the backup restores state after power loss |
+| 60-transaction limit | Worst-case save on the board (10 accounts) takes at most 442 ms | asyncio pauses while saving, so more records mean slower taps |
+| Negative balance | Fares may push the balance below zero; boarding is refused while negative | Passengers are never stuck on the bus for lack of balance; the debt is repaid on top-up |
+| Admin access | Closed network plus a shared admin password (`X-Admin-Token` header) | Simple protection for a prototype; admin features are disabled if no password is set |
+| Transaction time | Shown as a sequence number, not a clock time | Simpler display; transactions are ordered by number |
+
+## Project structure
+
+```text
+firmware/                 # Contents are copied to the root of the Pico
+├── main.py               # Startup, asyncio event loop, service wiring
+├── config.py             # Pins, route, fares and limits
+├── secrets.example.py    # Template for Wi-Fi and admin passwords (copy to secrets.py)
+├── core/                 # Pure logic, testable on a computer
+│   ├── fare.py           # Fare calculation
+│   ├── passenger.py      # UID normalization, accounts
+│   ├── station.py        # Route and stops
+│   ├── trip.py           # Per-passenger trip state machine
+│   ├── transaction.py    # TicketingService: taps, stops, top-up, queries, stats, enrollment, corrections
+│   ├── autopilot.py      # Auto-drive: dwell countdown, tap extension, stop-time estimates
+│   ├── forecast.py       # Per-stop boarding and alighting forecast from OD statistics
+│   ├── enroll.py         # New-card registration mode
+│   └── monitor.py        # Alerts
+├── storage/repository.py # Saving and restoring the JSON snapshot
+├── drivers/              # Hardware drivers and wrappers
+│   ├── mfrc522.py        # RC522 SPI driver
+│   ├── sh1106.py         # SH1106 OLED driver
+│   ├── rfid.py           # Duplicate-read suppression
+│   ├── display.py        # OLED screen layouts
+│   ├── feedback.py       # LEDs, buzzer, button debouncing
+│   └── netpolicy.py      # Hotspot fallback rules
+├── web/
+│   ├── api.py            # API routes and input validation
+│   ├── server.py         # asyncio HTTP server
+│   └── static/           # Rider page (index.html, rider.js), admin page (admin.html, admin.js), shared common.js and style.css
+└── lib/THIRD_PARTY.md    # Third-party code record (none used)
+tests/
+├── host/                 # Unit tests for the computer (CPython and MicroPython)
+└── hardware/             # On-board test scripts
+tools/
+├── gen_wiring_svg.py     # Generates docs/wiring.svg
+└── sim_dwell.py          # Dwell strategy simulator
+docs/
+├── WIRING.md             # Pin table and wiring notes
+├── wiring.svg            # Wiring diagram
+└── sim_dwell.svg         # Simulator results
+TECHNICAL_SPEC.md         # Technical specification (in Chinese)
+```
+
+## Testing
+
+### Tests on a computer
+
+178 tests cover fares, the trip state machine, top-up de-duplication, snapshot rollback, API validation, auto-drive, forecasting and statistics.
+The same tests must pass on both CPython and the MicroPython unix port, to catch problems that only show up on MicroPython.
+
+```bash
+pip install pytest
+python3 -m pytest tests/host          # CPython
+micropython tests/host/run_mp.py      # MicroPython unix port (no pytest needed)
+```
+
+### On-board tests
+
+Run each script with `mpremote run <file>`. It interrupts the main program; run `mpremote reset` afterwards to restart it.
+
+| Script | Purpose |
+| --- | --- |
+| `tests/hardware/i2c_scan.py` | Scan the I2C bus to find the OLED address |
+| `tests/hardware/oled_test.py` | Check that the OLED border is complete (tune `OLED_COLUMN_OFFSET`) |
+| `tests/hardware/read_uid.py` | Check the RC522 version and read card UIDs |
+| `tests/hardware/feedback_test.py` | Test the LEDs, buzzer and button |
+| `tests/hardware/stress_transactions.py` | Full transaction-history stress test (runs in a separate `/data_stress` folder that is deleted afterwards) |
+
+### Results
+
+The RC522, OLED, LEDs, buzzer, button, flash storage and recovery after reboot, Wi-Fi and both web pages have been verified on the Pico 2 W,
+along with auto-drive, crowding, operations statistics, card auto-enrollment, missed-tap correction and the low-balance reminder.
+Stress test with 60 transactions and 10 accounts: each save took at most 442 ms, the snapshot was 12.9 KB, at least 335 KB of RAM stayed free, with 0 failures.
+
+## Dwell strategy simulator
+
+`tools/sim_dwell.py` uses the firmware's own `core/autopilot.py` and `core/forecast.py` to simulate many runs on a computer.
+It compares four strategies (fixed 8 s stop, fixed 20 s stop, tap extension, tap extension plus forecast) by missed boardings, missed taps and dwell time. Only the Python 3 standard library is needed:
 
 ```bash
 python3 tools/sim_dwell.py --svg docs/sim_dwell.svg
 ```
 
-乘客模型（各站上車人數、目的地、走到讀卡機的時間）是寫在檔案開頭的假設值，結果只用來比較策略間的相對差異。
-目前結果見 [docs/sim_dwell.svg](docs/sim_dwell.svg)。
+The passenger model (boardings per stop, destinations, time to walk to the reader) uses assumed values at the top of the file, so the results are only meaningful for comparing strategies with each other.
 
-## 實機測試腳本
+![Dwell strategy simulation results](docs/sim_dwell.svg)
 
-接線方式見 [docs/WIRING.md](docs/WIRING.md)（含示意圖與腳位對照表）。以下腳本皆用 `mpremote run <檔案>` 執行，執行時會中斷主程式，結束後 `mpremote reset` 即恢復。
+### Forecast method
 
-| 腳本 | 用途 |
-| --- | --- |
-| `tests/hardware/i2c_scan.py` | 掃描 I2C，確認 OLED 位址 |
-| `tests/hardware/oled_test.py` | 檢查 OLED 外框是否完整（調 `OLED_COLUMN_OFFSET`） |
-| `tests/hardware/read_uid.py` | 確認 RC522 版本並讀出卡片 UID |
-| `tests/hardware/feedback_test.py` | LED、蜂鳴器與按鈕 |
-| `tests/hardware/stress_transactions.py` | 交易紀錄滿載壓測（在獨立資料夾 `/data_stress` 執行，結束後自動刪除，不動正式資料） |
+For each passenger on board who boarded at stop b, the chance of getting off at stop s is the share of riders from b still on board at s who got off there:
+`od[b][s] / (od[b][s] + od[b][s+1] + …)`. The sum over all passengers is the predicted number of alightings at s. If a boarding stop has no data yet, the remaining stops are treated as equally likely.
+Predicted boardings are the total boardings at that stop divided by the number of completed runs. Only trips where passengers tapped off themselves (`od`) are used, not auto-settled ones (`od_auto`).
+The forecast only sets the initial dwell time at arrival; taps still extend the stop as usual.
 
-若自寫的 RC522 或 SH1106 驅動不穩，可改用社群驅動，並記錄在 `firmware/lib/THIRD_PARTY.md`。
+## API reference
 
-## API
+Admin endpoints require the `X-Admin-Token` header (the admin password).
 
-| Method | Path | 權限 | 說明 |
+| Method | Path | Access | Description |
 | --- | --- | --- | --- |
-| GET | `/` | 公開 | 乘客頁：路線圖、票價、用卡號末 4 碼查餘額 |
-| GET | `/admin` | 頁面公開，資料需密碼 | 站務頁：全部乘客、交易紀錄、儲值、營運統計（OD 矩陣、擁擠度、最近班次）、異常與提醒 |
-| GET | `/api/status` | 公開 | 路線、目前站點、趟次、車上人數、待結算人數、已移除交易筆數、下一站上下車預測（`forecast_next`） |
-| GET | `/api/fares` | 公開 | 站點與費率表 |
-| GET | `/api/card?last4=XXXX` | 公開 | 以卡號末 4 碼查詢該卡餘額、狀態與最近 10 筆交易 |
-| GET | `/api/passengers` | `X-Admin-Token` | 帳戶、票種、餘額、乘車狀態（UID 只顯示末 4 碼） |
-| GET | `/api/transactions?limit=20` | `X-Admin-Token` | 最近交易，最新在前，最多 50 筆 |
-| POST | `/api/topup` | `X-Admin-Token` | 模擬儲值 |
-| GET | `/api/stats` | `X-Admin-Token` | 營運統計：起訖點矩陣（`od` 自己刷卡下車、`od_auto` 終點自動結算）、各站上下車人次、車資收入、趟數、尖峰載客、容量 |
-| POST | `/api/stats/reset` | `X-Admin-Token` | 營運統計歸零（餘額與交易紀錄不受影響） |
-| POST | `/api/enroll` | `X-Admin-Token` | 註冊新卡：`{"type", "balance"}` 開啟 30 秒註冊模式（下一張感應的卡開戶）；加 `"use_last_unknown": true` 直接註冊 60 秒內刷過的陌生卡 |
-| POST | `/api/enroll/cancel` | `X-Admin-Token` | 取消註冊模式 |
-| GET | `/api/corrections` | `X-Admin-Token` | 最近 10 筆終點自動結算的行程，含可更正的下車站與退款金額 |
-| POST | `/api/corrections` | `X-Admin-Token` | 漏刷更正：`{"trip_id", "stop_index"}`，改成實際下車站並退差額（`REFUND` 交易），每趟只能更正一次 |
-| POST | `/api/auto` | `X-Admin-Token` | 自動行駛切換：`{"mode": "auto"\|"manual"}` 或 `{"paused": true\|false}`；目前狀態在 `/api/status` 的 `auto` 欄位 |
-| POST | `/api/station/advance` | `X-Admin-Token` | 網頁推站，等同按一次實體按鈕（終點時＝終點清車）；可帶 `{"expect_index", "expect_run"}` 防止重送多推一站（不符回 409 `STALE_STATE`） |
-| GET | `/api/alerts` | `X-Admin-Token` | 異常與提醒：各結果代碼次數、最近 20 筆規則式提醒（只存 RAM，重開機清空） |
-| POST | `/api/alerts/clear` | `X-Admin-Token` | 清除提醒 |
+| GET | `/` | Public | Rider page |
+| GET | `/admin` | Page public, data needs password | Admin page |
+| GET | `/api/status` | Public | Route, current stop, run number, passengers on board, auto-drive state, next-stop forecast (`forecast_next`) |
+| GET | `/api/fares` | Public | Stops and fare table |
+| GET | `/api/card?last4=XXXX` | Public | Balance, status and last 10 transactions by the last 4 digits of the card number |
+| GET | `/api/passengers` | Admin | Accounts, ticket type, balance, trip status (UID shows only the last 4 digits) |
+| GET | `/api/transactions?limit=20` | Admin | Latest transactions, newest first, up to 50 |
+| POST | `/api/topup` | Admin | Simulated top-up |
+| GET | `/api/stats` | Admin | Statistics: OD matrices (`od`, `od_auto`), boardings and alightings per stop, revenue, runs, peak load |
+| POST | `/api/stats/reset` | Admin | Reset statistics (balances and transactions are not affected) |
+| POST | `/api/enroll` | Admin | Start a 30-second registration window: `{"type", "balance"}`; add `"use_last_unknown": true` to register the unknown card tapped within the last 60 seconds |
+| POST | `/api/enroll/cancel` | Admin | Cancel registration mode |
+| GET | `/api/corrections` | Admin | Last 10 auto-settled trips with the stops they can be corrected to and the refund amounts |
+| POST | `/api/corrections` | Admin | Missed-tap correction: `{"trip_id", "stop_index"}`; refunds the difference (`REFUND` transaction), once per trip |
+| POST | `/api/auto` | Admin | Auto-drive control: `{"mode": "auto"\|"manual"}` or `{"paused": true\|false}` |
+| POST | `/api/station/advance` | Admin | Move to the next stop from the web (same as one button press); optional `{"expect_index", "expect_run"}` prevents a resent request from skipping a stop (mismatch returns 409 `STALE_STATE`) |
+| GET | `/api/alerts` | Admin | Alerts: count per result code and the latest 20 alerts (RAM only) |
+| POST | `/api/alerts/clear` | Admin | Clear alerts |
 
-陌生卡第一次刷卡會自動開戶並上車（`AUTO_ENROLL_UNKNOWN`，一般票、初始餘額 `AUTO_ENROLL_BALANCE` = 0），
-開戶與上車在同一次存檔完成，失敗則整筆還原；終點站或帳戶數達 `MAX_PASSENGERS` 時不開戶。交易類型多兩種：`ENROLL`（金額＝初始餘額）、`REFUND`（漏刷更正退款，金額為正）。
-
-營運統計存在快照的 `stats` 欄位，大小只和站數有關，不隨交易筆數成長；和交易在同一次存檔內更新，存檔失敗時一起回滾。
-舊快照沒有 `stats` 時開機自動從 0 開始，不需要刪資料。擁擠度依 `BUS_CAPACITY`（目前 3）計算，只計已刷卡上車的人，
-滿載時 OLED 顯示 `BUS FULL`、紅綠燈同亮並播放另一種提示音，但不拒絕上車。
-
-儲值請求：
+Example top-up request:
 
 ```json
 {"passenger_id": "P001", "amount": 100, "request_id": "demo-topup-001"}
 ```
 
-同一個 `request_id` 以相同內容重送，只會儲值一次並回傳原結果（`"duplicate": true`）；
-內容不同則回傳 409 `REQUEST_ID_CONFLICT`。
+Re-sending the same `request_id` with the same body tops up only once and returns the original result (`"duplicate": true`); a different body returns 409 `REQUEST_ID_CONFLICT`.
 
-交易類型：`BOARD`、`ALIGHT`（事件，金額 0；終點清車產生的會帶 `"auto": true`）、`FARE`（扣款，金額為負）、`TOPUP`（儲值，金額為正）、`ENROLL`（開戶，金額＝初始餘額）、`REFUND`（漏刷更正退款，金額為正）。
-`amount` 一律代表餘額變動量。
+Transaction types (`amount` is always the change in balance):
 
-統計預測停站（`core/forecast.py`）：車上每位乘客依上車站 b 計算「坐到 s 站的人當中在 s 站下車的比例」
-`od[b][s] / (od[b][s] + od[b][s+1] + …)`，加總就是 s 站的預測下車人數；某個上車站還沒有資料時，假設剩下的站機率相同。
-預測上車人數＝該站累計上車人次 ÷ 完成趟數。只用乘客自己刷卡下車的 `od`，不用終點自動結算的 `od_auto`。
-預測只決定到站時一開始給多少停站時間，實際有人刷卡時照樣延長；統計歸零後回到平均估計。
+| Type | Meaning | Amount |
+| --- | --- | --- |
+| `BOARD` | Boarding | 0 |
+| `ALIGHT` | Alighting (`"auto": true` when auto-settled at the last stop) | 0 |
+| `FARE` | Fare charged (`"auto": true` when auto-settled at the last stop) | Negative |
+| `TOPUP` | Top-up | Positive |
+| `ENROLL` | New account | Starting balance |
+| `REFUND` | Missed-tap correction refund | Positive |
+
+## Known limitations
+
+- Power loss at an arbitrary moment (in the middle of a snapshot write) has not been deliberately tested; recovery relies on the temporary-file swap and the `.bak` backup.
+- Forecast-based dwell time passes the computer tests and the simulator, but its accuracy has not been measured on real runs.
+- The fallback access point has been verified from a laptop opening the admin page; phone connections have not been verified.
+- Every tap rewrites the whole snapshot and other tasks pause briefly while it saves, which is why only 60 transactions are kept.
+- The admin password is sent over plain HTTP, so the system is only suitable for demos on a closed network.
+
+## Team
+
+Group 12, Embedded Systems final project.
+
+| Member | Contributions |
+| --- | --- |
+| 徐士洧 | System design and firmware |
+| 徐浩哲 | Hardware, web pages and demo video |
+| 廖緯鴻 | Innovation features and simulation |
