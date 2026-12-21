@@ -4,23 +4,23 @@
 const TX_LIMIT = 20;
 const TOKEN_KEY = "bus-admin-token";
 const ERROR_LABEL = {
-  UNAUTHORIZED: "管理密碼錯誤",
-  ADMIN_TOKEN_NOT_SET: "裝置未設定管理密碼（secrets.py 的 ADMIN_TOKEN），管理功能停用",
-  INVALID_AMOUNT: "金額必須是正整數且不超過上限",
-  UNKNOWN_PASSENGER: "找不到這個帳戶",
-  BALANCE_LIMIT: "超過帳戶餘額上限",
-  REQUEST_ID_CONFLICT: "請求編號衝突，請重新送出",
-  INVALID_JSON: "請求格式錯誤",
-  SAVE_FAILED: "裝置儲存失敗，餘額未變更",
-  INVALID_TYPE: "票種不正確",
-  ENROLL_DUPLICATE: "這張卡已經註冊過了",
-  PASSENGER_LIMIT: "帳戶數已達上限",
-  NO_RECENT_UNKNOWN: "找不到 60 秒內刷過的陌生卡，請改用感應註冊",
-  ENROLL_NOT_AVAILABLE: "裝置不支援註冊",
-  TRIP_NOT_FOUND: "找不到這筆行程（可能已超過保留筆數）",
-  ALREADY_CORRECTED: "這一趟已經更正過了",
-  INVALID_STOP: "下車站不正確",
-  NO_REFUND: "這個下車站不需要退款",
+  UNAUTHORIZED: "Wrong admin password",
+  ADMIN_TOKEN_NOT_SET: "No admin password set on the device (ADMIN_TOKEN in secrets.py); admin features are off",
+  INVALID_AMOUNT: "Amount must be a positive whole number within the limit",
+  UNKNOWN_PASSENGER: "Account not found",
+  BALANCE_LIMIT: "Over the balance limit",
+  REQUEST_ID_CONFLICT: "Request ID conflict, please send again",
+  INVALID_JSON: "Invalid request",
+  SAVE_FAILED: "Save failed on the device; balance not changed",
+  INVALID_TYPE: "Invalid ticket type",
+  ENROLL_DUPLICATE: "This card is already registered",
+  PASSENGER_LIMIT: "Account limit reached",
+  NO_RECENT_UNKNOWN: "No unknown card tapped in the last 60 s; use tap-to-register instead",
+  ENROLL_NOT_AVAILABLE: "Registration is not available on this device",
+  TRIP_NOT_FOUND: "Trip not found (it may be past the history limit)",
+  ALREADY_CORRECTED: "This trip was already corrected",
+  INVALID_STOP: "Invalid stop",
+  NO_REFUND: "No refund for this stop",
 };
 
 let token = sessionStorage.getItem(TOKEN_KEY);
@@ -62,7 +62,7 @@ $("login-form").addEventListener("submit", async (ev) => {
   try {
     await getJson("/api/passengers", authHeaders());
   } catch (e) {
-    showLogin(e.code ? (ERROR_LABEL[e.code] || e.code) : "連不到裝置，請確認和 Pico 在同一個網路。");
+    showLogin(e.code ? (ERROR_LABEL[e.code] || e.code) : "Cannot reach the device. Make sure you are on the same network as the Pico.");
     return;
   }
   sessionStorage.setItem(TOKEN_KEY, token);
@@ -77,16 +77,16 @@ function describe(txs) {
   if (!t) return null;
   const prev = txs[1];
   const who = t.passenger_id;
-  if (t.type === "BOARD") return { text: who + " 在 " + t.stop_id + " 站上車，餘額 " + money(t.balance_after) + " 元", ok: true };
+  if (t.type === "BOARD") return { text: who + " boarded at " + t.stop_id + ", balance NT$" + money(t.balance_after), ok: true };
   if (t.type === "FARE") {
     const alighted = prev && prev.type === "ALIGHT" && prev.trip_id === t.trip_id;
-    let head = alighted ? who + " 在 " + t.stop_id + " 站下車，扣 " : who + " 補扣先前車資 ";
-    if (t.auto || (alighted && prev.auto)) head = who + " 未刷卡下車，終點自動結算，扣 ";
-    return { text: head + -t.amount + " 元，餘額 " + money(t.balance_after) + " 元", ok: t.balance_after >= 0 };
+    let head = alighted ? who + " got off at " + t.stop_id + ", charged NT$" : who + " paid an earlier fare, NT$";
+    if (t.auto || (alighted && prev.auto)) head = who + " did not tap out, charged at the terminal, NT$";
+    return { text: head + -t.amount + ", balance NT$" + money(t.balance_after), ok: t.balance_after >= 0 };
   }
-  if (t.type === "ALIGHT" && t.auto) return { text: who + " 未刷卡下車，終點自動結算，餘額不足，車資待結算", ok: false };
-  if (t.type === "ALIGHT") return { text: who + " 在 " + t.stop_id + " 站下車，餘額不足，車資待結算", ok: false };
-  if (t.type === "TOPUP") return { text: who + " 儲值 " + t.amount + " 元，餘額 " + money(t.balance_after) + " 元", ok: true };
+  if (t.type === "ALIGHT" && t.auto) return { text: who + " did not tap out; charged at the terminal, but the fare is unpaid", ok: false };
+  if (t.type === "ALIGHT") return { text: who + " got off at " + t.stop_id + "; fare unpaid (low balance)", ok: false };
+  if (t.type === "TOPUP") return { text: who + " topped up NT$" + t.amount + ", balance NT$" + money(t.balance_after), ok: true };
   return { text: who + " " + t.type, ok: true };
 }
 
@@ -96,13 +96,13 @@ function renderPassengers(list, changedPid) {
     const b = el("button", null, "card");
     b.type = "button";
     b.setAttribute("aria-pressed", String(p.id === selectedPid));
-    b.title = "選擇 " + p.id + " 進行儲值";
+    b.title = "Select " + p.id + " to top up";
     const top = el("span", null, "top");
-    top.append(el("span", p.id, "pid"), el("span", (TYPE_LABEL[p.type] || p.type) + "票", "kind"));
+    top.append(el("span", p.id, "pid"), el("span", TYPE_LABEL[p.type] || p.type, "kind"));
     const bal = el("span", money(p.balance), "bal" + (p.balance < 0 ? " neg" : ""));
-    bal.append(el("small", "元"));
+    bal.prepend(el("small", "NT$ "));
     const st = stateText(p);
-    b.append(top, el("span", "卡號 " + p.uid_masked, "uid"), bal, el("span", st.text, "state " + st.cls));
+    b.append(top, el("span", "Card " + p.uid_masked, "uid"), bal, el("span", st.text, "state " + st.cls));
     b.addEventListener("click", () => selectPassenger(p.id));
     if (p.id === changedPid) flash(b);
     li.append(b);
@@ -112,7 +112,7 @@ function renderPassengers(list, changedPid) {
   const sel = $("tp-pid");
   const cur = sel.value;
   sel.replaceChildren(...list.map((p) => {
-    const o = el("option", p.id + "（餘額 " + money(p.balance) + "）");
+    const o = el("option", p.id + " (balance NT$" + money(p.balance) + ")");
     o.value = p.id;
     return o;
   }));
@@ -142,10 +142,10 @@ async function refresh() {
     const riders = {};
     pax.filter((x) => x.state === "ON_BUS").forEach((x) => (riders[x.boarding_stop] = riders[x.boarding_stop] || []).push(x.id));
     const onBus = pax.filter((x) => x.state === "ON_BUS").length;
-    let sub = "車上 " + onBus + " 人";
-    if (s.pending_count > 0) sub += "，" + s.pending_count + " 人待結算";
-    if (s.is_terminal) sub += onBus ? "。乘客都下車後，按按鈕開始新的一趟" : "。按按鈕開始新的一趟";
-    else sub += s.auto && s.auto.mode === "auto" ? "。自動行駛中，下一站 " + s.stops[s.current_stop_index + 1] : "。按按鈕前往下一站";
+    let sub = onBus + " on board";
+    if (s.pending_count > 0) sub += ", " + s.pending_count + " with unpaid fares";
+    if (s.is_terminal) sub += onBus ? ". When everyone is off, press the button to start a new run" : ". Press the button to start a new run";
+    else sub += s.auto && s.auto.mode === "auto" ? ". Autopilot on, next stop " + s.stops[s.current_stop_index + 1] : ". Press the button for the next stop";
     renderRoute(s, sub, riders);
     renderLoad(onBus, s.capacity);
     lastStatus = s;
@@ -155,12 +155,12 @@ async function refresh() {
     renderEnroll(s.enroll);
     const adv = $("advance");
     const autoOn = s.auto && s.auto.mode === "auto";
-    if (!adv.dataset.busy) adv.textContent = s.is_terminal ? "終點清車"
-      : (autoOn ? "立刻發車 → " : "前往下一站 ") + s.stops[s.current_stop_index + 1];
+    if (!adv.dataset.busy) adv.textContent = s.is_terminal ? "End run"
+      : (autoOn ? "Depart now → " : "Next stop → ") + s.stops[s.current_stop_index + 1];
     adv.classList.toggle("terminal", s.is_terminal);
 
     renderPassengers(pax, isNew && txs[0] ? txs[0].passenger_id : null);
-    renderTxTable($("tx"), txs, "還沒有交易。刷卡上車後會出現在這裡。");
+    renderTxTable($("tx"), txs, "No transactions yet. They appear here after the first tap.");
     const ev = describe(txs);
     if (ev) {
       const evEl = $("event");
@@ -179,7 +179,7 @@ async function refresh() {
     renderAlerts(await getJson("/api/alerts", h));
     setConn(true);
   } catch (e) {
-    if (e.status === 401 || e.status === 403) { showLogin(ERROR_LABEL[e.code] || "請重新登入"); return; }
+    if (e.status === 401 || e.status === 403) { showLogin(ERROR_LABEL[e.code] || "Please log in again"); return; }
     setConn(false);
   }
 }
@@ -194,10 +194,10 @@ function renderAuto(s) {
   if (!a) return;
   autoView = a;
   autoDeadline = a.remaining_ms === null ? null : Date.now() + a.remaining_ms;
-  $("auto-toggle").textContent = a.mode === "auto" ? "自動行駛：開" : "自動行駛：關";
+  $("auto-toggle").textContent = a.mode === "auto" ? "Autopilot: on" : "Autopilot: off";
   $("auto-toggle").classList.toggle("on", a.mode === "auto");
   $("auto-pause").hidden = a.mode !== "auto";
-  $("auto-pause").textContent = a.paused ? "繼續" : "暫停";
+  $("auto-pause").textContent = a.paused ? "Resume" : "Pause";
   tickAuto();
 }
 
@@ -206,14 +206,14 @@ function tickAuto() {
   if (!a) return;
   const info = $("auto-info");
   let text = "";
-  if (a.phase === "manual") text = "手動模式：按按鈕推進一站";
-  else if (a.phase === "paused") text = "自動行駛已暫停";
-  else if (a.phase === "terminal") text = "已到終點：按按鈕或上方按鈕結束這一趟";
+  if (a.phase === "manual") text = "Manual: press the button to move one stop";
+  else if (a.phase === "paused") text = "Autopilot paused";
+  else if (a.phase === "terminal") text = "At the terminal: press the button or End run to finish this run";
   else {
     const sec = Math.max(0, Math.ceil((autoDeadline - Date.now()) / 1000));
-    text = sec + " 秒後自動發車";
-    if (a.predict_extra_ms > 0) text += "（依預測多停 " + fmtSec(a.predict_extra_ms) + "）";
-    if (a.extensions) text += "（有人上下車，已延長 " + a.extensions + " 次）";
+    text = "Departs in " + sec + " s";
+    if (a.predict_extra_ms > 0) text += " (+" + fmtSec(a.predict_extra_ms) + " from forecast)";
+    if (a.extensions) text += " (extended " + a.extensions + (a.extensions === 1 ? " time by taps)" : " times by taps)");
   }
   info.textContent = text;
   info.className = "auto-info " + a.phase;
@@ -239,7 +239,7 @@ $("auto-pause").addEventListener("click", () => postAuto({ paused: !(autoView &&
 // 到站預估：依各站學到的平均停站時間推算，標在路線圖的站名下方
 function fmtSec(ms) {
   const s = Math.max(0, Math.round(ms / 1000));
-  return s < 60 ? s + " 秒" : Math.floor(s / 60) + " 分 " + (s % 60) + " 秒";
+  return s < 60 ? s + " s" : Math.floor(s / 60) + " min " + (s % 60) + " s";
 }
 
 function renderEta(s) {
@@ -250,8 +250,8 @@ function renderEta(s) {
     const ms = eta ? eta[i] : null;
     if (ms === null || ms === undefined) { if (tag) tag.remove(); return; }
     if (!tag) { tag = el("span", null, "eta"); li.append(tag); }
-    tag.textContent = "約 " + fmtSec(ms);
-    tag.title = learned && learned[i] !== null ? "這一站平均停 " + fmtSec(learned[i]) + "（依實際停站時間學習）" : "尚未學習，使用預設停站時間";
+    tag.textContent = "~" + fmtSec(ms);
+    tag.title = learned && learned[i] !== null ? "Average dwell here: " + fmtSec(learned[i]) + " (learned from real dwell times)" : "Not learned yet, using the default dwell time";
   });
 }
 
@@ -259,7 +259,7 @@ function renderEta(s) {
 // 0 或整數不顯示小數點（0.0 → 0、2.0 → 2），其餘保留一位小數
 function fmtPeople(x) {
   const r = Math.round(x * 10) / 10;
-  return (r % 1 === 0 ? String(r) : r.toFixed(1)) + " 人";
+  return r % 1 === 0 ? String(r) : r.toFixed(1);
 }
 
 function renderForecast(s) {
@@ -267,10 +267,10 @@ function renderForecast(s) {
   const f = s.forecast_next;
   if (!f) { box.hidden = true; return; }
   box.hidden = false;
-  let text = "下一站 " + s.stops[f.stop_index] + " 預測：下車約 " + fmtPeople(f.alight) + "、上車約 " + fmtPeople(f.board);
-  if (f.runs === 0) text += "（還沒有跑完的班次，上車無法預測）";
-  else if (f.prior) text += "（部分乘客的上車站還沒有資料，下車用平均估計）";
-  else text += "（依累計 " + f.runs + " 趟統計）";
+  let text = "Forecast for " + s.stops[f.stop_index] + ": about " + fmtPeople(f.alight) + " off, " + fmtPeople(f.board) + " on";
+  if (f.runs === 0) text += " (no finished runs yet, boardings cannot be predicted)";
+  else if (f.prior) text += " (some boarding stops have no data yet; alightings use the average)";
+  else text += " (based on " + f.runs + (f.runs === 1 ? " run)" : " runs)");
   box.textContent = text;
 }
 
@@ -281,13 +281,13 @@ $("advance").addEventListener("click", async () => {
   const btn = $("advance");
   if (s.is_terminal) {
     const msg = s.on_board_count > 0
-      ? "車上還有 " + s.on_board_count + " 人沒有刷卡下車，結束這一趟會讓他們以終點 " + s.current_stop + " 站自動扣款。確定嗎？"
-      : "結束這一趟，回到第一站開始新的一趟？";
+      ? s.on_board_count + " rider(s) have not tapped out. Ending this run charges them to terminal " + s.current_stop + ". Continue?"
+      : "End this run and start a new one from the first stop?";
     if (!confirm(msg)) return;
   }
   btn.dataset.busy = "1";
   btn.disabled = true;
-  btn.textContent = "處理中…";
+  btn.textContent = "Working…";
   $("advance-msg").textContent = "";
   try {
     const r = await fetch("/api/station/advance", {
@@ -297,11 +297,11 @@ $("advance").addEventListener("click", async () => {
     });
     if (r.status === 401) { showLogin(ERROR_LABEL.UNAUTHORIZED); return; }
     const data = await r.json();
-    if (data.code === "STALE_STATE") $("advance-msg").textContent = "站點剛剛已經變動（可能有人按了實體按鈕），畫面已更新，請確認後再按。";
-    else if (!data.ok) $("advance-msg").textContent = ERROR_LABEL[data.code] || ("推站失敗：" + data.code);
-    else if (data.code === "NEW_RUN" && data.auto_alighted) $("advance-msg").textContent = data.auto_alighted + " 人終點自動結算，已開始第 " + data.run_id + " 趟。";
+    if (data.code === "STALE_STATE") $("advance-msg").textContent = "The stop just changed (maybe someone pressed the button). The page is updated; check it and try again.";
+    else if (!data.ok) $("advance-msg").textContent = ERROR_LABEL[data.code] || ("Could not move: " + data.code);
+    else if (data.code === "NEW_RUN" && data.auto_alighted) $("advance-msg").textContent = data.auto_alighted + " rider(s) charged at the terminal. Run " + data.run_id + " started.";
   } catch (e) {
-    $("advance-msg").textContent = "網路中斷，請等畫面更新後確認站點再按。";
+    $("advance-msg").textContent = "Network error. Wait for the page to update and check the stop before trying again.";
   } finally {
     delete btn.dataset.busy;
     btn.disabled = false;
@@ -318,8 +318,8 @@ function renderLoad(onBus, capacity) {
   const level = onBus >= capacity ? "full" : pct >= 60 ? "mid" : "ok";
   box.className = "load " + level;
   $("load-fill").style.width = pct + "%";
-  $("load-text").textContent = onBus + " / " + capacity + " 人（" + pct + "%）" + (level === "full" ? "　已滿載" : "");
-  $("load-bar").setAttribute("aria-label", "載客 " + onBus + " / " + capacity);
+  $("load-text").textContent = onBus + " / " + capacity + " (" + pct + "%)" + (level === "full" ? "  Full" : "");
+  $("load-bar").setAttribute("aria-label", "Load " + onBus + " / " + capacity);
 }
 
 const sum = (a) => a.reduce((x, y) => x + y, 0);
@@ -338,12 +338,12 @@ function renderStats(d) {
 
   // 重點數字
   const kpis = [
-    ["搭乘人次", trips, "次"],
-    ["車資收入", money(d.revenue), "元"],
-    ["最熱門區間", top || "—", top ? "（" + max + " 次）" : ""],
-    ["終點自動結算", trips ? Math.round(autoTrips / trips * 100) + "%" : "—", trips ? "（" + autoTrips + " 次）" : ""],
-    ["完成趟數", d.runs, "趟"],
-    ["尖峰載客", d.peak_load, d.capacity > 0 ? "/ " + d.capacity + " 人" : "人"],
+    ["Trips", trips, ""],
+    ["Fare revenue", money(d.revenue), " NT$"],
+    ["Busiest pair", top || "—", top ? " (" + max + ")" : ""],
+    ["Auto-charged", trips ? Math.round(autoTrips / trips * 100) + "%" : "—", trips ? " (" + autoTrips + ")" : ""],
+    ["Runs completed", d.runs, ""],
+    ["Peak load", d.peak_load, d.capacity > 0 ? " / " + d.capacity : ""],
   ];
   $("kpis").replaceChildren(...kpis.map(([label, value, unit]) => {
     const li = el("li");
@@ -355,7 +355,7 @@ function renderStats(d) {
 
   // 起訖點矩陣：單向路線只有「下車站在上車站之後」的格子有意義
   const head = el("tr");
-  head.append(el("th", "上＼下", "corner"));
+  head.append(el("th", "", "corner"));
   d.stops.forEach((s) => head.append(el("th", s)));
   const rows = [head];
   for (let i = 0; i < n; i++) {
@@ -370,7 +370,7 @@ function renderStats(d) {
         td.style.background = "rgba(13, 110, 95, " + (0.12 + 0.78 * r).toFixed(2) + ")";
         if (r > 0.5) td.classList.add("dark");
       }
-      td.title = d.stops[i] + " → " + d.stops[j] + "：" + c + " 次" + (auto ? "（其中自動結算 " + auto + "）" : "");
+      td.title = d.stops[i] + " → " + d.stops[j] + ": " + c + (auto ? " (" + auto + " auto-charged)" : "");
       tr.append(td);
     }
     rows.push(tr);
@@ -396,15 +396,15 @@ function renderStats(d) {
 
   // 最近班次：進行中的一趟在最上面
   const runHead = el("tr");
-  ["趟次", "上車", "刷卡下車", "終點自動", "收入"].forEach((t) => runHead.append(el("th", t)));
+  ["Run", "Board", "Tap-out", "Auto", "Revenue"].forEach((t) => runHead.append(el("th", t)));
   const runRows = [runHead];
   const runs = [Object.assign({ live: true }, d.cur_run)].concat(d.recent_runs.slice().reverse());
   runs.forEach((r) => {
     const idle = !r.live && !r.board && !r.alight && !r.auto;  // 空車趟
     const tr = el("tr", null, r.live ? "live" : idle ? "idle" : "");
-    tr.append(el("td", "第 " + r.run_id + " 趟" + (r.live ? "（進行中）" : "")),
+    tr.append(el("td", "Run " + r.run_id + (r.live ? " (now)" : "")),
       el("td", r.board, "num"), el("td", r.alight, "num"),
-      el("td", r.auto, "num" + (r.auto ? " auto" : "")), el("td", money(r.revenue) + " 元", "num"));
+      el("td", r.auto, "num" + (r.auto ? " auto" : "")), el("td", "NT$" + money(r.revenue), "num"));
     runRows.push(tr);
   });
   $("runs").replaceChildren(...runRows);
@@ -413,35 +413,35 @@ function renderStats(d) {
 
 // --- 異常與提醒 ------------------------------------------------------------
 const COUNT_LABEL = [
-  ["UNKNOWN_CARD", "未登錄卡"], ["LOW_BALANCE", "餘額不足被拒"], ["ALREADY_BOARDED", "重複刷卡"],
-  ["INVALID_UID", "讀卡錯誤"], ["SAVE_FAILED", "存檔失敗"],
+  ["UNKNOWN_CARD", "Unknown card"], ["LOW_BALANCE", "Refused: low balance"], ["ALREADY_BOARDED", "Double tap"],
+  ["INVALID_UID", "Read error"], ["SAVE_FAILED", "Save failed"],
 ];
 let lastAlertId = null;
 
 function ago(ms) {
   const s = Math.max(0, Math.round(ms / 1000));
-  if (s < 5) return "剛剛";
-  if (s < 60) return s + " 秒前";
-  if (s < 3600) return Math.floor(s / 60) + " 分鐘前";
-  return Math.floor(s / 3600) + " 小時前";
+  if (s < 5) return "just now";
+  if (s < 60) return s + " s ago";
+  if (s < 3600) return Math.floor(s / 60) + " min ago";
+  return Math.floor(s / 3600) + " h ago";
 }
 
 function alertText(a) {
-  const at = a.stop ? "在 " + a.stop + " 站" : "";
+  const at = a.stop ? " at " + a.stop : "";
   switch (a.kind) {
-    case "UNKNOWN_CARD": return "未登錄的卡片 ****" + a.uid_last4 + " " + at + "感應" +
-      ({ NO_FURTHER_STOPS: "（終點站不能上車，沒有自動開戶）", PASSENGER_LIMIT: "（帳戶數已達上限，沒有自動開戶）" }[a.reason] || "");
-    case "UNKNOWN_REPEAT": return "未登錄的卡片 ****" + a.uid_last4 + " 連續感應 " + a.count + " 次，可能是未註冊的卡或有人誤刷";
-    case "READ_UNSTABLE": return "讀卡連續失敗 " + a.count + " 次，請檢查卡片位置或讀卡機";
-    case "BLOCKED_LOW_BALANCE": return a.passenger_id + " 餘額 " + money(a.balance) + " 元，" + at + "被拒絕上車，至少需儲值 " + Math.max(1, -a.balance) + " 元";
-    case "NEGATIVE_BALANCE": return a.passenger_id + " " + at + "下車扣 " + a.fare + " 元，餘額變成 " + money(a.balance) + " 元";
-    case "REPEAT_TAP": return a.passenger_id + " " + at + "重複刷卡（已在車上，未扣款）";
-    case "AUTO_ALIGHT": return a.passenger_id + " 沒有刷卡下車，終點自動結算 " + a.fare + " 元，餘額 " + money(a.balance) + " 元";
-    case "AUTO_ENROLLED": return "新卡 ****" + a.uid_last4 + " 第一次搭乘，自動開戶為 " + a.passenger_id + "（" + (TYPE_LABEL[a.passenger_type] || a.passenger_type) + "票，餘額 " + money(a.balance) + " 元）並" + at + "上車" + (a.last4_conflict ? "。注意：末 4 碼和其他卡相同，乘客頁無法查詢" : "");
-    case "ENROLLED": return "新卡 ****" + a.uid_last4 + " 已註冊為 " + a.passenger_id + "（" + (TYPE_LABEL[a.passenger_type] || a.passenger_type) + "票，餘額 " + a.balance + " 元）" + (a.last4_conflict ? "。注意：卡號末 4 碼和其他卡相同，乘客頁無法查詢" : "");
-    case "REFUNDED": return a.passenger_id + " 更正為在 " + a.stop + " 站下車，車資 " + a.old_fare + " → " + a.fare + " 元，退回 " + a.refund + " 元，餘額 " + money(a.balance) + " 元";
-    case "ENROLL_DUPLICATE": return "卡片 ****" + a.uid_last4 + " 已經是 " + a.passenger_id + "，不用重複註冊";
-    case "SAVE_FAILED": return "存檔失敗，交易未完成" + (a.error ? "（" + a.error + "）" : "");
+    case "UNKNOWN_CARD": return "Unknown card ****" + a.uid_last4 + " tapped" + at +
+      ({ NO_FURTHER_STOPS: " (cannot board at the terminal, not auto-enrolled)", PASSENGER_LIMIT: " (account limit reached, not auto-enrolled)" }[a.reason] || "");
+    case "UNKNOWN_REPEAT": return "Unknown card ****" + a.uid_last4 + " tapped " + a.count + " times in a row; it may be unregistered or tapped by mistake";
+    case "READ_UNSTABLE": return "Card read failed " + a.count + " times in a row; check the card position or the reader";
+    case "BLOCKED_LOW_BALANCE": return a.passenger_id + " refused boarding" + at + ": balance NT$" + money(a.balance) + ", needs at least NT$" + Math.max(1, -a.balance);
+    case "NEGATIVE_BALANCE": return a.passenger_id + " got off" + at + ", charged NT$" + a.fare + ", balance now NT$" + money(a.balance);
+    case "REPEAT_TAP": return a.passenger_id + " tapped again" + at + " (already on board, not charged)";
+    case "AUTO_ALIGHT": return a.passenger_id + " did not tap out, charged NT$" + a.fare + " at the terminal, balance NT$" + money(a.balance);
+    case "AUTO_ENROLLED": return "New card ****" + a.uid_last4 + " auto-enrolled as " + a.passenger_id + " (" + (TYPE_LABEL[a.passenger_type] || a.passenger_type) + ", balance NT$" + money(a.balance) + ") and boarded" + at + (a.last4_conflict ? ". Note: its last 4 digits match another card, so the rider page cannot look it up" : "");
+    case "ENROLLED": return "New card ****" + a.uid_last4 + " registered as " + a.passenger_id + " (" + (TYPE_LABEL[a.passenger_type] || a.passenger_type) + ", balance NT$" + a.balance + ")" + (a.last4_conflict ? ". Note: its last 4 digits match another card, so the rider page cannot look it up" : "");
+    case "REFUNDED": return a.passenger_id + " corrected to get off at " + a.stop + ", fare NT$" + a.old_fare + " → " + a.fare + ", refunded NT$" + a.refund + ", balance NT$" + money(a.balance);
+    case "ENROLL_DUPLICATE": return "Card ****" + a.uid_last4 + " is already " + a.passenger_id + ", no need to register again";
+    case "SAVE_FAILED": return "Save failed, transaction not completed" + (a.error ? " (" + a.error + ")" : "");
     default: return a.kind + (a.passenger_id ? " " + a.passenger_id : "");
   }
 }
@@ -454,14 +454,14 @@ function renderAlerts(d) {
     return li;
   }));
   if (!d.alerts.length) {
-    $("alerts").replaceChildren(el("li", "目前沒有異常。", "empty"));
+    $("alerts").replaceChildren(el("li", "No alerts.", "empty"));
   } else {
     $("alerts").replaceChildren(...d.alerts.map((a) => {
       const li = el("li", null, "lv-" + a.level);
-      li.append(el("span", { info: "提醒", warn: "注意", error: "錯誤" }[a.level] || a.level, "lv"),
+      li.append(el("span", { info: "Info", warn: "Warning", error: "Error" }[a.level] || a.level, "lv"),
         el("span", alertText(a), "msg"), el("span", ago(a.age_ms), "age"));
       if (a.kind === "BLOCKED_LOW_BALANCE" || a.kind === "NEGATIVE_BALANCE") {
-        const b = el("button", "去儲值", "ghost-btn");
+        const b = el("button", "Top up", "ghost-btn");
         b.type = "button";
         b.addEventListener("click", () => {
           selectPassenger(a.passenger_id);
@@ -471,14 +471,14 @@ function renderAlerts(d) {
         li.append(b);
       }
       if (a.kind === "AUTO_ALIGHT") {
-        const b = el("button", "更正下車站", "ghost-btn");
+        const b = el("button", "Fix stop", "ghost-btn");
         b.type = "button";
         b.addEventListener("click", () => $("h-fix").scrollIntoView({ behavior: "smooth", block: "start" }));
         li.append(b);
       }
       const lu = lastStatus && lastStatus.enroll && lastStatus.enroll.last_unknown_last4;
       if ((a.kind === "UNKNOWN_CARD" || a.kind === "UNKNOWN_REPEAT") && lu && lu === a.uid_last4 && a.id === firstUnknownId(d.alerts)) {
-        const b = el("button", "註冊這張卡", "ghost-btn");
+        const b = el("button", "Register card", "ghost-btn");
         b.type = "button";
         b.addEventListener("click", () => enrollLastUnknown());
         li.append(b);
@@ -498,33 +498,33 @@ function firstUnknownId(list) {
 // --- 漏刷卡更正 -------------------------------------------------------------
 function renderFix(trips) {
   if (!trips.length) {
-    $("fix").replaceChildren(el("li", "目前沒有終點自動結算的行程。", "empty"));
+    $("fix").replaceChildren(el("li", "No trips charged at the terminal.", "empty"));
     return;
   }
   $("fix").replaceChildren(...trips.map((t) => {
     const li = el("li", null, t.corrected ? "done" : "");
     const head = el("div", null, "fix-head");
-    head.append(el("b", t.passenger_id), el("span", (TYPE_LABEL[t.type] || t.type) + "票　第 " + t.run_id + " 趟"),
-      el("span", t.boarding_stop + " → " + t.alighting_stop + "（終點自動結算 " + t.fare + " 元）"));
+    head.append(el("b", t.passenger_id), el("span", (TYPE_LABEL[t.type] || t.type) + " · Run " + t.run_id),
+      el("span", t.boarding_stop + " → " + t.alighting_stop + " (auto-charged NT$" + t.fare + ")"));
     li.append(head);
     if (t.corrected) {
       const stop = t.options.find((o) => o.stop_index === t.corrected_index);
-      li.append(el("p", "已更正為在 " + (stop ? stop.stop : t.corrected_index) + " 站下車，退回 " + t.refund + " 元", "fix-done"));
+      li.append(el("p", "Corrected to " + (stop ? stop.stop : t.corrected_index) + ", refunded NT$" + t.refund, "fix-done"));
       return li;
     }
     if (!t.options.length) {
-      li.append(el("p", "上車站的下一站就是終點，不需要更正", "fix-done"));
+      li.append(el("p", "Boarded one stop before the terminal, nothing to fix", "fix-done"));
       return li;
     }
     const row = el("div", null, "fix-row");
     const sel = el("select");
-    sel.setAttribute("aria-label", t.passenger_id + " 實際下車站");
+    sel.setAttribute("aria-label", t.passenger_id + " actual stop");
     t.options.forEach((o) => {
-      const opt = el("option", "實際在 " + o.stop + " 站下車（" + o.fare + " 元，退 " + o.refund + " 元）");
+      const opt = el("option", "Got off at " + o.stop + " (NT$" + o.fare + ", refund NT$" + o.refund + ")");
       opt.value = o.stop_index;
       sel.append(opt);
     });
-    const btn = el("button", "更正並退款", "primary");
+    const btn = el("button", "Fix and refund", "primary");
     btn.type = "button";
     btn.addEventListener("click", () => correctTrip(t, Number(sel.value), btn));
     row.append(sel, btn);
@@ -535,7 +535,7 @@ function renderFix(trips) {
 
 async function correctTrip(t, stopIndex, btn) {
   const o = t.options.find((x) => x.stop_index === stopIndex);
-  if (!confirm(t.passenger_id + " 更正為在 " + o.stop + " 站下車，退回 " + o.refund + " 元？每一趟只能更正一次。")) return;
+  if (!confirm("Change " + t.passenger_id + " to get off at " + o.stop + " and refund NT$" + o.refund + "? Each trip can be fixed only once.")) return;
   btn.disabled = true;
   const m = $("fix-msg");
   try {
@@ -546,11 +546,11 @@ async function correctTrip(t, stopIndex, btn) {
     });
     if (r.status === 401) { showLogin(ERROR_LABEL.UNAUTHORIZED); return; }
     const d = await r.json();
-    m.textContent = d.ok ? d.passenger_id + " 已退回 " + d.refund + " 元，餘額 " + money(d.balance) + " 元"
-      : (ERROR_LABEL[d.code] || ("更正失敗：" + d.code));
+    m.textContent = d.ok ? d.passenger_id + " refunded NT$" + d.refund + ", balance NT$" + money(d.balance)
+      : (ERROR_LABEL[d.code] || ("Fix failed: " + d.code));
     m.className = d.ok ? "ok" : "bad";
   } catch (e) {
-    m.textContent = "網路中斷，請等畫面更新後確認是否已退款（同一趟不會重複退）。";
+    m.textContent = "Network error. Wait for the page to update and check the refund (a trip is never refunded twice).";
     m.className = "bad";
   }
   statsDirty = true;
@@ -573,10 +573,10 @@ function showEnrollMsg(text, ok) {
 }
 
 function enrollResultText(r) {
-  if (r.ok) return "已註冊為 " + r.passenger_id + "（卡號 ****" + r.uid_last4 + "，餘額 " + r.balance + " 元）。" +
-    (r.last4_conflict ? "注意：末 4 碼和其他卡相同，乘客頁無法用末 4 碼查詢。" : "現在就可以刷卡上車。");
-  if (r.code === "ENROLL_DUPLICATE") return "這張卡已經是 " + r.passenger_id + "，沒有重複註冊。";
-  return ERROR_LABEL[r.code] || ("註冊失敗：" + r.code);
+  if (r.ok) return "Registered as " + r.passenger_id + " (card ****" + r.uid_last4 + ", balance NT$" + r.balance + "). " +
+    (r.last4_conflict ? "Note: its last 4 digits match another card, so the rider page cannot look it up." : "It can be used to board now.");
+  if (r.code === "ENROLL_DUPLICATE") return "This card is already " + r.passenger_id + "; not registered again.";
+  return ERROR_LABEL[r.code] || ("Registration failed: " + r.code);
 }
 
 let lastEnrollShown = null;
@@ -589,7 +589,7 @@ function renderEnroll(v) {
   $("en-cancel").hidden = !v.active;
   $("en-btn").disabled = v.active;
   if (v.active) tickEnroll();
-  else $("en-btn").textContent = "開始註冊，請在 30 秒內感應新卡";
+  else $("en-btn").textContent = "Start (tap within 30 s)";
   const r = v.last_result;
   const key = r ? JSON.stringify(r) : null;
   if (r && key !== lastEnrollShown) { showEnrollMsg(enrollResultText(r), r.ok); lastEnrollShown = key; }
@@ -601,7 +601,7 @@ function renderEnroll(v) {
 function tickEnroll() {
   if (!enrollView || !enrollView.active) return;
   const sec = Math.max(0, Math.ceil((enrollDeadline - Date.now()) / 1000));
-  $("en-btn").textContent = "請把新卡放到讀卡機上…（" + sec + " 秒）";
+  $("en-btn").textContent = "Tap the new card on the reader… (" + sec + " s)";
 }
 setInterval(tickEnroll, 250);
 
@@ -621,24 +621,24 @@ $("enroll").addEventListener("submit", async (ev) => {
   try {
     const data = await postEnroll("/api/enroll", enrollParams());
     if (data && !data.ok) showEnrollMsg(ERROR_LABEL[data.code] || data.code, false);
-  } catch (e) { showEnrollMsg("網路中斷，請再試一次。", false); }
+  } catch (e) { showEnrollMsg("Network error, please try again.", false); }
   refresh();
 });
 
 $("en-cancel").addEventListener("click", async () => {
   try { await postEnroll("/api/enroll/cancel"); } catch (e) { /* 逾時也會自動結束 */ }
-  showEnrollMsg("已取消註冊。", true);
+  showEnrollMsg("Registration cancelled.", true);
   refresh();
 });
 
 async function enrollLastUnknown() {
   const p = enrollParams();
   const typeLabel = TYPE_LABEL[p.type] || p.type;
-  if (!confirm("把剛剛刷過的陌生卡註冊為「" + typeLabel + "票」、初始餘額 " + p.balance + " 元？（票種與餘額可在「註冊新卡」欄位修改）")) return;
+  if (!confirm("Register the unknown card just tapped as " + typeLabel + " with a starting balance of NT$" + p.balance + "? (Change the type and balance under Register a new card.)")) return;
   try {
     const data = await postEnroll("/api/enroll", Object.assign({ use_last_unknown: true }, p));
     if (data) showEnrollMsg(enrollResultText(data), data.ok);
-  } catch (e) { showEnrollMsg("網路中斷，請再試一次。", false); }
+  } catch (e) { showEnrollMsg("Network error, please try again.", false); }
   refresh();
 }
 
@@ -651,14 +651,14 @@ $("alerts-clear").addEventListener("click", async () => {
 });
 
 $("stats-reset").addEventListener("click", async () => {
-  if (!confirm("確定要把營運統計歸零嗎？乘客餘額和交易紀錄不受影響。")) return;
+  if (!confirm("Reset all statistics? Balances and transactions are not affected.")) return;
   try {
     const r = await fetch("/api/stats/reset", { method: "POST", headers: authHeaders() });
     if (r.status === 401) { showLogin(ERROR_LABEL.UNAUTHORIZED); return; }
     const data = await r.json();
-    if (!data.ok) alert(ERROR_LABEL[data.code] || ("歸零失敗：" + data.code));
+    if (!data.ok) alert(ERROR_LABEL[data.code] || ("Reset failed: " + data.code));
   } catch (e) {
-    alert("網路中斷，請再試一次。");
+    alert("Network error, please try again.");
   }
   statsDirty = true;
   refresh();
@@ -689,7 +689,7 @@ $("topup").addEventListener("submit", async (ev) => {
   const pid = $("tp-pid").value;
   const amount = Number($("tp-amount").value);
   if (!Number.isInteger(amount) || amount <= 0) {
-    showMsg("金額必須是正整數", false);
+    showMsg("Amount must be a positive whole number", false);
     return;
   }
   if (!pendingRequest || pendingRequest.pid !== pid || pendingRequest.amount !== amount) {
@@ -697,7 +697,7 @@ $("topup").addEventListener("submit", async (ev) => {
   }
   const btn = $("tp-btn");
   btn.disabled = true;
-  btn.textContent = "儲值中…";
+  btn.textContent = "Topping up…";
   try {
     const r = await fetch("/api/topup", {
       method: "POST",
@@ -708,19 +708,19 @@ $("topup").addEventListener("submit", async (ev) => {
     pendingRequest = null; // 伺服器已明確回應（成功或拒絕）
     if (r.status === 401) { showLogin(ERROR_LABEL.UNAUTHORIZED); return; }
     if (data.ok) {
-      let msg = pid + " 已儲值 " + amount + " 元，餘額 " + money(data.balance) + " 元";
-      if (data.settled_transaction_id) msg += "，並補扣了待結算車資";
-      if (data.duplicate) msg = pid + " 這筆儲值先前已完成，沒有重複儲值";
+      let msg = pid + " topped up NT$" + amount + ", balance NT$" + money(data.balance);
+      if (data.settled_transaction_id) msg += "; the unpaid fare was also paid";
+      if (data.duplicate) msg = pid + ": this top-up was already done, not added twice";
       showMsg(msg, true);
       $("tp-amount").value = "";
     } else {
-      showMsg(ERROR_LABEL[data.code] || ("儲值失敗：" + data.code), false);
+      showMsg(ERROR_LABEL[data.code] || ("Top-up failed: " + data.code), false);
     }
   } catch (e) {
-    showMsg("網路中斷，不確定是否已儲值。再按一次會用同一個請求重送，不會重複儲值。", false);
+    showMsg("Network error; the top-up may or may not have gone through. Pressing again resends the same request and never adds twice.", false);
   } finally {
     btn.disabled = false;
-    btn.textContent = "儲值";
+    btn.textContent = "Top up";
     refresh();
   }
 });
@@ -735,11 +735,11 @@ function renderTxTable(tbody, list, emptyText) {
   const autoTrips = new Set(list.filter((t) => t.auto && t.type === "ALIGHT").map((t) => t.trip_id));
   tbody.replaceChildren(...list.map((t) => {
     const tr = el("tr");
-    const stop = el("td", t.stop_id ? t.stop_id + " 站" : "");
+    const stop = el("td", t.stop_id || "");
     const auto = t.auto || (t.type === "FARE" && t.trip_id && autoTrips.has(t.trip_id));
     if (auto) {
-      const tag = el("span", t.type === "FARE" ? "終點自動扣款" : "終點自動下車", "tag-auto");
-      tag.title = "未刷卡下車，車輛到終點清車時以終點站計費";
+      const tag = el("span", "auto", "tag-auto");
+      tag.title = "No tap-out: charged to the terminal stop when the run ended";
       stop.append(" ", tag);
     }
     const amt = el("td", t.amount ? (t.amount > 0 ? "+" + t.amount : money(t.amount)) : "",
