@@ -26,7 +26,6 @@ and passengers and staff use web pages served by the Pico itself.
 - [Dwell strategy simulator](#dwell-strategy-simulator)
 - [API reference](#api-reference)
 - [Known limitations](#known-limitations)
-- [Team](#team)
 
 ## Features
 
@@ -346,13 +345,3 @@ Transaction types (`amount` is always the change in balance):
 - The fallback access point has been verified from a laptop opening the admin page; phone connections have not been verified.
 - Every tap rewrites the whole snapshot and other tasks pause briefly while it saves, which is why only 60 transactions are kept.
 - The admin password is sent over plain HTTP, so the system is only suitable for demos on a closed network.
-
-## Team
-
-Group 12, Embedded Systems final project.
-
-| Member | Contributions |
-| --- | --- |
-| Member A | System design and firmware |
-| Member B | Hardware, web pages and demo video |
-| Member C | Innovation features and simulation |
