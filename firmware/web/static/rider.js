@@ -11,26 +11,26 @@ localStorage.removeItem("bus-card-uid"); // 舊版只存編號，已不能用
 
 function secText(ms) {
   const s = Math.max(1, Math.ceil(ms / 1000));
-  return s < 60 ? s + " 秒" : Math.floor(s / 60) + " 分 " + (s % 60) + " 秒";
+  return s < 60 ? s + " s" : Math.floor(s / 60) + " min " + (s % 60) + " s";
 }
 
 // 路線圖下方的兩格：車上乘客（含擁擠度）、下一站（自動行駛時顯示發車倒數）
 function renderFacts(s) {
   const n = s.on_board_count, cap = s.capacity;
-  $("f-load").replaceChildren(String(n), el("small", cap ? " / " + cap + " 人" : " 人"));
+  $("f-load").replaceChildren(String(n), el("small", cap ? " / " + cap : ""));
   $("f-meter").hidden = !cap;
   if (cap) {
     $("f-bar").style.width = Math.min(100, n / cap * 100) + "%";
     $("f-meter").className = "meter" + (n >= cap ? " full" : n / cap >= 0.67 ? " busy" : "");
   }
-  $("f-load-s").textContent = !cap ? "" : n >= cap ? "已客滿" : "還有 " + (cap - n) + " 個空位";
+  $("f-load-s").textContent = !cap ? "" : n >= cap ? "Bus full" : (cap - n) + (cap - n === 1 ? " seat left" : " seats left");
 
   const a = s.auto || {};
-  $("f-next-k").textContent = s.is_terminal ? "下一趟" : "下一站";
+  $("f-next-k").textContent = s.is_terminal ? "Next run" : "Next stop";
   $("f-next").textContent = s.is_terminal ? s.stops[0] : s.stops[s.current_stop_index + 1];
-  let sub = "等候司機發車";
-  if (s.is_terminal) sub = "回到起點重新發車";
-  else if (a.phase === "dwell" && a.remaining_ms !== null) sub = "約 " + secText(a.remaining_ms) + "後發車";
+  let sub = "Waiting for the driver";
+  if (s.is_terminal) sub = "Restarts from the first stop";
+  else if (a.phase === "dwell" && a.remaining_ms !== null) sub = "Departs in about " + secText(a.remaining_ms);
   $("f-next-s").textContent = sub;
 }
 
@@ -40,7 +40,7 @@ function renderStopEta(s) {
   if (!eta) return;
   document.querySelectorAll("#stops .stop").forEach((li, i) => {
     if (eta[i] === null || eta[i] === undefined) return;
-    li.querySelector(".name").after(el("span", "約 " + secText(eta[i]).replace(/ /g, ""), "eta"));
+    li.querySelector(".name").after(el("span", "~" + secText(eta[i]).replace(/ s$/, "s").replace(" min ", "m "), "eta"));
   });
 }
 
@@ -66,7 +66,7 @@ async function refreshCard() {
   } catch (e) {
     if (e.status === 404) {
       forget();
-      $("lookup-msg").textContent = "找不到這張卡，請確認卡號末 4 碼（刷卡時螢幕上 CARD 後面的 4 碼）。";
+      $("lookup-msg").textContent = "Card not found. Check the last 4 digits (shown after CARD on the screen when you tap).";
     }
   }
 }
@@ -77,11 +77,11 @@ function showCard(d) {
   $("mycard").hidden = false;
   $("history").hidden = false;
   $("my-id").textContent = p.id;
-  $("my-kind").textContent = (TYPE_LABEL[p.type] || p.type) + "票";
-  $("my-uid").textContent = "卡號 " + p.uid_masked;
+  $("my-kind").textContent = TYPE_LABEL[p.type] || p.type;
+  $("my-uid").textContent = "Card " + p.uid_masked;
   const bal = $("my-bal");
   bal.textContent = money(p.balance);
-  bal.append(el("small", "元"));
+  bal.prepend(el("small", "NT$ "));
   bal.className = "bal" + (p.balance < 0 ? " neg" : "");
   const st = stateText(p);
   $("my-state").textContent = st.text;
@@ -100,10 +100,10 @@ function renderEstimate() {
   if (!rule || !s || p.state !== "ON_BUS") { box.hidden = true; return; }
   const from = s.stops.indexOf(p.boarding_stop);
   if (from < 0) { box.hidden = true; return; }
-  let to = s.current_stop_index, label = "現在下車";
-  if (to <= from) { to = from + 1; label = s.stops[to] + " 站下車"; }
+  let to = s.current_stop_index, label = "If you get off now";
+  if (to <= from) { to = from + 1; label = "If you get off at " + s.stops[to]; }
   if (to >= s.stops.length) { box.hidden = true; return; }
-  box.textContent = label + "約扣 " + (rule.first_segment + rule.per_extra_segment * (to - from - 1)) + " 元";
+  box.textContent = label + ": about NT$" + (rule.first_segment + rule.per_extra_segment * (to - from - 1));
   box.hidden = false;
 }
 
@@ -112,10 +112,10 @@ function renderHistory(list) {
   const rows = mergeAlight(list).map((t) => {
     const tr = el("tr");
     const type = el("td", TX_LABEL[t.type] || t.type, "type " + t.type);
-    const stop = el("td", t.stop_id ? t.stop_id + " 站" : "");
+    const stop = el("td", t.stop_id || "");
     if (t.auto) {
-      const tag = el("span", "終點自動下車", "tag-auto");
-      tag.title = "未刷卡下車，車輛到終點清車時以終點站計費";
+      const tag = el("span", "auto", "tag-auto");
+      tag.title = "No tap-out: charged to the terminal stop when the run ended";
       stop.append(" ", tag);
     }
     const amt = el("td", t.amount ? (t.amount > 0 ? "+" + t.amount : money(t.amount)) : "",
@@ -124,7 +124,7 @@ function renderHistory(list) {
     return tr;
   });
   if (!rows.length) {
-    const td = el("td", "還沒有搭乘紀錄。", "empty");
+    const td = el("td", "No trips yet.", "empty");
     td.colSpan = 4;
     rows.push(el("tr"));
     rows[0].append(td);
@@ -162,9 +162,9 @@ async function loadFares() {
     const rows = [];
     for (let n = 1; n < f.stops.length; n++) {
       const tr = el("tr");
-      tr.append(el("td", n + " 站"),
-        el("td", reg.first_segment + reg.per_extra_segment * (n - 1) + " 元", "num"),
-        el("td", stu ? stu.first_segment + stu.per_extra_segment * (n - 1) + " 元" : "—", "num"));
+      tr.append(el("td", String(n)),
+        el("td", String(reg.first_segment + reg.per_extra_segment * (n - 1)), "num"),
+        el("td", stu ? String(stu.first_segment + stu.per_extra_segment * (n - 1)) : "—", "num"));
       rows.push(tr);
     }
     $("fares").replaceChildren(...rows);

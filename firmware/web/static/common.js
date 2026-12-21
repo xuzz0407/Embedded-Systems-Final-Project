@@ -3,8 +3,8 @@
 "use strict";
 
 const POLL_MS = 3000;
-const TYPE_LABEL = { regular: "一般", student: "學生" };
-const TX_LABEL = { BOARD: "上車", ALIGHT: "下車", FARE: "扣款", TOPUP: "儲值", ENROLL: "開卡", REFUND: "退款" };
+const TYPE_LABEL = { regular: "Regular", student: "Student" };
+const TX_LABEL = { BOARD: "Board", ALIGHT: "Alight", FARE: "Fare", TOPUP: "Top-up", ENROLL: "Enroll", REFUND: "Refund" };
 const BUS_SVG =
   '<svg class="bus" viewBox="0 0 40 28" aria-hidden="true">' +
   '<rect x="1" y="1" width="38" height="21" rx="4" fill="var(--bus)" stroke="var(--ink)" stroke-width="2"/>' +
@@ -40,7 +40,7 @@ async function getJson(path, headers) {
 
 function setConn(ok) {
   const c = $("conn");
-  c.textContent = ok ? "已連線" : "連線中斷，重試中";
+  c.textContent = ok ? "Connected" : "Disconnected, retrying";
   c.className = "conn " + (ok ? "ok" : "bad");
 }
 
@@ -93,9 +93,9 @@ function moveBus(box, i, n, run) {
 // riders：{站名: [乘客代號]}，乘客頁不傳（不公開誰在車上）。
 function renderRoute(s, sub, riders) {
   $("route").textContent = s.route_id;
-  $("run-label").textContent = "第 " + s.run_id + " 趟";
+  $("run-label").textContent = "Run " + s.run_id;
   $("now-stop").textContent = s.current_stop;
-  $("now-label").textContent = s.is_terminal ? "已到終點站" : "目前停靠";
+  $("now-label").textContent = s.is_terminal ? "Terminal" : "Now at";
   $("route-sub").textContent = sub;
   moveBus(routeBox(), s.current_stop_index, s.stops.length, s.run_id);
   $("stops").replaceChildren(...s.stops.map((name, i) => {
@@ -128,8 +128,8 @@ function mergeAlight(list) {
 
 // 乘客狀態的白話說明
 function stateText(p) {
-  if (p.state === "ON_BUS") return { text: "車上，" + p.boarding_stop + " 站上車", cls: "on" };
-  if (p.state === "PENDING") return { text: "待結算，欠 " + p.pending_fare + " 元", cls: "owe" };
-  if (p.balance < 0) return { text: "未搭車，需儲值才能上車", cls: "owe" };
-  return { text: "未搭車", cls: "" };
+  if (p.state === "ON_BUS") return { text: "On board, from " + p.boarding_stop, cls: "on" };
+  if (p.state === "PENDING") return { text: "Unpaid fare: NT$" + p.pending_fare, cls: "owe" };
+  if (p.balance < 0) return { text: "Not riding. Top up to board", cls: "owe" };
+  return { text: "Not riding", cls: "" };
 }

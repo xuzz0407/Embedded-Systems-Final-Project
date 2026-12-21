@@ -1,42 +1,42 @@
 <!doctype html>
-<html lang="zh-Hant-TW">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0d6e5f">
-<title>公車動態與票卡查詢</title>
+<title>Bus Status and Card Lookup</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <header class="bar">
-  <div class="line-id"><span id="route" class="route-badge">—</span><span id="run-label">載入中</span></div>
+  <div class="line-id"><span id="route" class="route-badge">—</span><span id="run-label">Loading</span></div>
   <div class="bar-right">
-    <span id="conn" class="conn" role="status">連線中</span>
+    <span id="conn" class="conn" role="status">Connecting</span>
   </div>
 </header>
 
 <main>
   <section class="route" aria-labelledby="h-route">
     <div class="route-head">
-      <h1 id="h-route"><span id="now-label">目前停靠</span> <span id="now-stop" class="now-stop">—</span></h1>
+      <h1 id="h-route"><span id="now-label">Now at</span> <span id="now-stop" class="now-stop">—</span></h1>
       <ul class="facts">
-        <li class="fact"><span class="k">車上乘客</span><span class="v" id="f-load">—</span><span class="meter" id="f-meter" hidden><i id="f-bar"></i></span><span class="s" id="f-load-s"></span></li>
-        <li class="fact"><span class="k" id="f-next-k">下一站</span><span class="v" id="f-next">—</span><span class="s" id="f-next-s"></span></li>
+        <li class="fact"><span class="k">On board</span><span class="v" id="f-load">—</span><span class="meter" id="f-meter" hidden><i id="f-bar"></i></span><span class="s" id="f-load-s"></span></li>
+        <li class="fact"><span class="k" id="f-next-k">Next stop</span><span class="v" id="f-next">—</span><span class="s" id="f-next-s"></span></li>
       </ul>
     </div>
     <p id="route-sub" class="route-sub" hidden></p>
-    <div class="line-wrap"><ol id="stops" class="line" aria-label="站點"></ol></div>
+    <div class="line-wrap"><ol id="stops" class="line" aria-label="Stops"></ol></div>
   </section>
 
   <div class="split">
     <section class="sec-card" aria-labelledby="h-card">
-      <h2 id="h-card">我的票卡</h2>
+      <h2 id="h-card">My card</h2>
       <form id="lookup" class="panel lookup">
-        <label for="last4">卡號末 4 碼</label>
+        <label for="last4">Last 4 digits of your card</label>
         <div class="row">
           <input id="last4" autocomplete="off" autocapitalize="characters" spellcheck="false"
-                 placeholder="例如 C156" maxlength="4" minlength="4" pattern="[0-9A-Fa-f]{4}" required>
-          <button type="submit" class="primary">查詢</button>
+                 placeholder="C156" maxlength="4" minlength="4" pattern="[0-9A-Fa-f]{4}" required>
+          <button type="submit" class="primary">Look up</button>
         </div>
         <p id="lookup-msg" class="bad-text" role="status"></p>
       </form>
@@ -47,26 +47,26 @@
           <span id="my-bal" class="bal"></span>
           <span id="my-state" class="state"></span>
           <span id="my-est" class="est" hidden></span>
-          <button type="button" id="forget" class="link">換一張卡</button>
+          <button type="button" id="forget" class="link">Use another card</button>
         </div>
       </div>
     </section>
 
     <section id="history" class="history" aria-labelledby="h-hist" hidden>
-      <h2 id="h-hist">最近紀錄</h2>
+      <h2 id="h-hist">Recent activity</h2>
       <div class="panel">
         <table class="fares hist">
-          <thead><tr><th scope="col">動作</th><th scope="col">站點</th><th scope="col">金額</th><th scope="col">餘額</th></tr></thead>
+          <thead><tr><th scope="col">Action</th><th scope="col">Stop</th><th scope="col">Amount</th><th scope="col">Balance</th></tr></thead>
           <tbody id="my-tx"></tbody>
         </table>
       </div>
     </section>
 
     <section class="sec-fare" aria-labelledby="h-fare">
-      <h2 id="h-fare">票價</h2>
+      <h2 id="h-fare">Fares (NT$)</h2>
       <div class="panel">
         <table class="fares">
-          <thead><tr><th scope="col">搭乘站數</th><th scope="col">一般票</th><th scope="col">學生票</th></tr></thead>
+          <thead><tr><th scope="col">Stops traveled</th><th scope="col">Regular</th><th scope="col">Student</th></tr></thead>
           <tbody id="fares"></tbody>
         </table>
       </div>
